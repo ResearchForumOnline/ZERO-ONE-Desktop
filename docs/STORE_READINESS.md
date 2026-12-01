@@ -1,8 +1,12 @@
 # ZERO ONE Store readiness
 
+## ZERO ONE 8.5.1 release gate
+
+**Local candidate only.** Package `release/store/ZERO-ONE-8.5.1-win-x64.appx` was built as version 8.5.1.0; it has not been uploaded or submitted. Before submission, manually verify saved-chat selection at a narrow window width and composition input, complete the clean-device acceptance and current Microsoft certification steps, then record a new receipt. Do not describe 8.5.1 as live.
+
 ## ZERO ONE 8.5.0 release gate
 
-23 October 2026: source update for automatic free OpenRouter routing and optional OpenRouter, Meta, DeepSeek and Mistral profiles. The matching validated 8.5.0.0 AppX was accepted as Submission 8, ID `1152921505702214781`, and the final overview shows **Update in certification** / pre-processing. The prior automatic publication choice is preserved and previous Submission 7 remains live. [Store receipt](qa/STORE_SUBMISSION_8.5.0.json), [8.5 source notes](../store/RELEASE_NOTES_8.5.0.md) and [provider/cost controls](API-PROVIDERS.md) describe the evidence and scope. Certification, new-version public delivery, a public GitHub 8.5 installer release and installed acceptance remain unverified.
+23 October 2026: source update for automatic free OpenRouter routing and optional OpenRouter, Meta, DeepSeek and Mistral profiles. Submission 8, ID `1152921505702214781`, package 8.5.0.0, was later confirmed available in Microsoft Store on 30 November 2026. The 8.5.0 product is live; installed-version acceptance remains unverified. [Store receipt](qa/STORE_SUBMISSION_8.5.0.json), [8.5 source notes](../store/RELEASE_NOTES_8.5.0.md) and [provider/cost controls](API-PROVIDERS.md) describe the evidence and scope. The 8.5.1 candidate above is a separate, unsubmitted package.
 
 Required checks include full tests and build, pinned runtime/ZSEC verification, free-only rejection and zero-price request tests, encrypted profile reopening, and native packaged acceptance. Existing release evidence below is historical.
 

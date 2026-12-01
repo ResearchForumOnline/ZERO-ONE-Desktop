@@ -4,8 +4,9 @@
   "submission_number": 8,
   "submission_id": "1152921505702214781",
   "verified_date": "2026-10-23",
-  "status": "Update in certification",
-  "stage": "Pre-processing",
+  "status": "Available in Microsoft Store",
+  "stage": "Live product available",
+  "current_product_status_observed_at": "2026-11-30",
   "publishing_choice": "Publish as soon as certification passes; prior setting preserved",
   "package": "ZERO-ONE-8.5.0-win-x64.appx",
   "version": "8.5.0.0",
@@ -19,6 +20,6 @@
   "wack": "Full 24-test run overall PASS; optional Blocked executables failed on static process-launch references",
   "source": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop",
   "source_receipt_commit": "6e6b67a2356fbc61bc6d40926006961f5cd13995",
-  "delivery_limit": "Not certified, publicly delivered, or installed acceptance verified; previous Submission 7 remains live",
+  "delivery_limit": "Public Microsoft Store availability was verified on 2026-11-30. Installed-version acceptance remains unverified.",
   "partner_center_evidence_retained_locally": true
 }
