@@ -30,7 +30,7 @@ Use the authenticated [latest ZERO ONE release](https://github.com/ResearchForum
 | Linux x64 | `ZERO-ONE-*-linux-x86_64.AppImage` | Make executable and open |
 | Debian/Ubuntu x64 | `ZERO-ONE-*-linux-amd64.deb` | Open with the software installer or use `sudo apt install ./ZERO-ONE-*-linux-amd64.deb` |
 
-Current source version is **8.5.1**. [ZeroThink workspace changes](store/RELEASE_NOTES_8.5.1.md) cover narrow-window history and keyboard input. The 8.5.1 Store package is prepared locally and not submitted.
+Current source version is **8.5.1**. [ZeroThink workspace changes](store/RELEASE_NOTES_8.5.1.md) cover narrow-window history and keyboard input. The Store package entered certification on 1 December 2026.
 
 Version 8.5.0 added automatic free API routing and OpenRouter, Meta, DeepSeek and Mistral profiles. [8.5 source changes](store/RELEASE_NOTES_8.5.0.md) and [provider setup](docs/API-PROVIDERS.md) describe the update. Submission 8's 8.5.0.0 package was confirmed available in Microsoft Store on 30 November 2026; installed acceptance remains unverified. See the [8.5 Store receipt](docs/qa/STORE_SUBMISSION_8.5.0.json). Public GitHub download links still target [8.4.0 installers](https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.4.0). Direct installers remain unsigned; updater verification requires matching GitHub digest and SHA256SUMS.
 
