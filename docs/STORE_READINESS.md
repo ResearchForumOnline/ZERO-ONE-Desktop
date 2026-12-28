@@ -1,5 +1,9 @@
 # ZERO ONE Store readiness
 
+## ZERO ONE 8.8.0 release gate
+
+Validate the x64 Store package 8.8.0.0 on an installed device. While offline, open the command palette and search for **pilot browser**, then **V 14** in local mode. In the V14 inspector, start with payload 16, toggle the four rightmost bits and check that all four changes are marked without suggesting another payload. Undo two changes. In the signed comparison choose **Try cancellation** and change Input 1 to 2. Expect a correct total of 1 and a misread total of −15. Repeat the existing installation, model and permission checks.
+
 ## ZERO ONE 8.7.0 release gate
 
 Validate the Windows x64 candidate 8.7.0.0 on an installed device. With networking disabled, open the V14 inspector before any model setup. Confirm that the signed example shows −23 and that changing and resetting it works with a keyboard. Choose a weight word and compare the displayed signed interpretations. Repeat the existing runtime and installer checks below.

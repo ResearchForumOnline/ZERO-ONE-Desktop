@@ -1,4 +1,5 @@
 type Operation = "primary" | "candidate" | "difference" | "flips" | "activation" | "weight" |
-  "offset16" | "twos5" | "mixed_product" | "mixed_dot" | "main";
+  "flip_bit" | "changed_bit" | "edit_candidate" |
+  "offset16" | "twos5" | "mixed_product" | "mixed_dot" | "misread_product" | "misread_dot" | "comparison" | "main";
 
 export function zmathNumber(name: Operation, ...values: number[]): number;

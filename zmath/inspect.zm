@@ -21,6 +21,27 @@ fn flips(mask: i64) -> i64:
     assert(mask >= 0 and mask <= 16383)
     return popcount(mask)
 
+# Bit positions count from the right, starting at zero.
+fn flip_bit(raw: i64, position: i64) -> i64:
+    assert(raw >= 0 and raw <= 16383)
+    assert(position >= 0 and position < 14)
+    return raw ^ (1 << position)
+
+fn changed_bit(mask: i64, position: i64) -> i64:
+    assert(mask >= 0 and mask <= 16383)
+    assert(position >= 0 and position < 14)
+    return (mask >> position) & 1
+
+# Manual trials have a known starting word. Keep the original even if
+# four or more changes land within two bits of a different payload.
+# A pasted word has no known starting payload, represented by -1.
+fn edit_candidate(raw: i64, original: i64) -> i64:
+    if original == -1:
+        return candidate(raw)
+    if flips(difference(raw, original)) > 2:
+        return -1
+    return original
+
 fn activation(value: i64) -> i64:
     assert(value >= -16 and value <= 15)
     return pack5(value)
@@ -42,6 +63,24 @@ fn mixed_product(x: i64, w: i64) -> i64:
 
 fn mixed_dot(x0: i64, x1: i64, w0: i64, w1: i64) -> i64:
     return mixed_product(x0, w0) + mixed_product(x1, w1)
+
+# Compare the same words with and without the ZChip offset conversion.
+# A matching total alone cannot show whether both products were right.
+fn misread_product(x: i64, w: i64) -> i64:
+    return twos5(x) * twos5(w)
+
+fn misread_dot(x0: i64, x1: i64, w0: i64, w1: i64) -> i64:
+    return misread_product(x0, w0) + misread_product(x1, w1)
+
+# 0 no changed products, 1 errors cancel, 2 changed total.
+fn comparison(x0: i64, x1: i64, w0: i64, w1: i64) -> i64:
+    let a = misread_product(x0, w0) - mixed_product(x0, w0)
+    let b = misread_product(x1, w1) - mixed_product(x1, w1)
+    if a == 0 and b == 0:
+        return 0
+    if a + b == 0:
+        return 1
+    return 2
 
 fn main() -> i64:
     return mixed_dot(activation(3), activation(-4), weight(-5), weight(2))

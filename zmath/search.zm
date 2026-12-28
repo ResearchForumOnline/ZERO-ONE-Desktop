@@ -1,0 +1,40 @@
+# Offline search over public command, catalogue and help text.
+# The host normalises Unicode strings and sets evidence flags. All filtering
+# and relevance choices are tabulated here, including the missing-word veto.
+#
+# State starts at 4. Each word lowers it to the weakest evidence so far:
+# 4 title word prefix, 3 title substring, 2 keyword, 1 description, 0 absent.
+fn advance_match(state: i64, evidence: i64) -> i64:
+    assert(state >= 0 and state <= 4)
+    assert(evidence >= 0 and evidence < 16)
+    if (evidence & 1) != 0:
+        return state
+    if (evidence & 2) != 0:
+        return min(state, 3)
+    if (evidence & 4) != 0:
+        return min(state, 2)
+    if (evidence & 8) != 0:
+        return min(state, 1)
+    return 0
+
+# A whole title outranks a title prefix, then an exact phrase within it.
+# Phrase matches in other fields break ties within the same evidence tier.
+fn relevance(state: i64, phrase: i64) -> i64:
+    assert(state >= 0 and state <= 4)
+    assert(phrase >= 0 and phrase < 16)
+    if state == 0:
+        return 0
+    if (phrase & 1) != 0:
+        return 12
+    if (phrase & 2) != 0:
+        return 11
+    if (phrase & 4) != 0:
+        return 10
+    return 2 * state + ((phrase >> 3) & 1)
+
+fn main():
+    for state in range(5):
+        for flags in range(16):
+            print(advance_match(state, flags))
+        for flags in range(16):
+            print(relevance(state, flags))

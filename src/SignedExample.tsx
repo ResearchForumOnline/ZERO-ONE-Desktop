@@ -38,6 +38,25 @@ export default function SignedExample({ inspect }: { inspect: (word: number) => 
         <output aria-live="polite" aria-atomic="true">Dot product <strong>{result.score}</strong></output>
         <button type="button" className="secondary-action" onClick={() => setData([...start])}>Reset example</button>
       </div>
+      <details className="v14-compare">
+        <summary>Compare signed weights</summary>
+        <p>What if both ZChip weights were read as ZMath two’s complement? The stored bits stay the same.</p>
+        <button type="button" className="secondary-action" onClick={() => setData([1, 1, 1, -1])}>Try cancellation</button>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          {result.pairs.map((pair, i) =>
+            <div className="v14-term" key={i}>
+              <span>Term {i + 1} · {pair.product}</span>
+              <span>Misread {data[i]} × {pair.misreadWeight} = <b>{pair.misreadProduct}</b></span>
+            </div>)}
+          <div className="v14-total"><span>Correct <strong>{result.score}</strong></span>
+            <span>Misread <strong>{result.misreadScore}</strong></span></div>
+          <p>{result.comparison === 1
+            ? "Both products changed. The errors cancel. Change Input 1 to see the totals separate."
+            : result.comparison === 0
+            ? "Both inputs are zero, so all products stay zero."
+            : "The totals differ. Check how each weight was encoded."}</p>
+        </div>
+      </details>
     </>}
   </div>;
 }

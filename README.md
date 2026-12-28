@@ -30,7 +30,7 @@ Use the authenticated [latest ZERO ONE release](https://github.com/ResearchForum
 | Linux x64 | `ZERO-ONE-*-linux-x86_64.AppImage` | Make executable and open |
 | Debian/Ubuntu x64 | `ZERO-ONE-*-linux-amd64.deb` | Open with the software installer or use `sudo apt install ./ZERO-ONE-*-linux-amd64.deb` |
 
-Current source version is **8.7.0**. [Release notes](store/RELEASE_NOTES_8.7.0.md) cover the bundled ZMath inspector and the signed dot product example.
+Current source version is **8.8.0**. [Release notes](store/RELEASE_NOTES_8.8.0.md) cover offline command search, safer bit editing and the new signed comparison.
 
 Open **OpenZero** and select **SpectraMind Q · Fit 3** to use an existing TalkToAi Code GGUF. Review its terms and choose the file for this session. ZERO ONE verifies the full file before starting the built-in CPU engine. See [model requirements](docs/MANAGED_LOCAL_RUNTIME.md).
 
@@ -38,9 +38,11 @@ In the same workspace, **Inspect a V14 word** lets you encode a payload, paste a
 
 The [ZMath source](zmath/inspect.zm) runs through a bundled [JavaScript module](src/inspect.mjs). No server, model or compiler is required. The integer mapping adapts Shafaet Brady Hussain’s [Quantum Seal V](https://doi.org/10.5281/zenodo.25464668), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Developers can regenerate the module with [ZMath Code 0.1.11](https://github.com/ResearchForumOnline/ZMath-Code/releases/tag/v0.1.11) using `zmath emit-host zmath/inspect.zm -o src/inspect.mjs`. To compare all 16,384 recovery decisions with the external compiler, put `zmath` 0.1.9 or later on PATH and run `node scripts/check-v14.mjs` with Node 24.
+See [offline search and bit edits](zmath/README.md) for the complete verification steps. In the inspector, expand **Compare signed weights** and choose **Try cancellation** to compare the products even when the two totals agree.
 
-Use `node scripts/check-v14.mjs --host /path/to/zmath` with version 0.1.11 to compare the bundled module with a fresh build as well.
+Developers can regenerate the module with [ZMath Code 0.1.12](https://github.com/ResearchForumOnline/ZMath-Code) using `zmath emit-host zmath/inspect.zm -o src/inspect.mjs`. To compare all 16,384 recovery decisions with the external compiler, put `zmath` 0.1.9 or later on PATH and run `node scripts/check-v14.mjs` with Node 24.
+
+Use `node scripts/check-v14.mjs --host /path/to/zmath` with version 0.1.12 to compare the bundled module with a fresh build as well.
 
 Version 8.5.0 added automatic free API routing and OpenRouter, Meta, DeepSeek and Mistral profiles. [8.5 source changes](store/RELEASE_NOTES_8.5.0.md) and [provider setup](docs/API-PROVIDERS.md) describe the update. Submission 8's 8.5.0.0 package was confirmed available in Microsoft Store on 30 November 2026; installed acceptance remains unverified. See the [8.5 Store receipt](docs/qa/STORE_SUBMISSION_8.5.0.json).
 

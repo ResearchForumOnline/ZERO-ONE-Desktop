@@ -26,3 +26,8 @@
 .v14-total{margin-top:12px;font-size:14px}
 .v14-total strong{font-size:21px;margin-left:8px;color:var(--cyan);font-variant-numeric:tabular-nums}
 .v14 pre{max-height:24rem;overflow:auto;font-size:12px;line-height:1.5;padding:10px;border:1px solid var(--line);border-radius:8px}
+
+.v14-compare{margin:14px 0 0;padding:12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+.v14-compare summary{min-height:32px;display:list-item;line-height:1.6}
+.v14-compare .v14-term{font-size:13px}
+.v14-compare p:last-child{margin-bottom:0}

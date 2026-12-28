@@ -1,18 +1,30 @@
 import { useRef, useState } from "react";
-import { bits14, inspect14, words } from "./v14";
+import { bits14, changedBit, flipBit, inspect14, inspectEdit, words } from "./v14";
 import SignedExample from "./SignedExample";
 import source from "../zmath/inspect.zm?raw";
 import "./v14.css";
 
 export default function V14Panel() {
   const [payload, setPayload] = useState(16);
+  const [tracking, setTracking] = useState(true);
   const binaryField = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(bits14(words[16]));
   const raw = /^[01]{14}$/.test(draft) ? parseInt(draft, 2) : -1;
-  const result = inspect14(raw);
+  const edit = inspectEdit(raw, tracking ? payload : null);
+  const result = edit?.candidate;
   const reset = (p: number) => {
     setPayload(p);
+    setTracking(true);
     setDraft(bits14(words[p]));
+  };
+  const toggle = (position: number) => {
+    const next = flipBit(raw, position);
+    if (next === null) return;
+    if (!tracking && result?.flips === 0) {
+      setPayload(result.payload);
+      setTracking(true);
+    }
+    setDraft(bits14(next));
   };
   return <section className="managed-local-card v14" aria-label="ZMath V14 inspector">
     <div className="managed-local-title"><div><p>ZMATH · OFFLINE</p><h2>Inspect a V14 word</h2></div></div>
@@ -22,19 +34,22 @@ export default function V14Panel() {
         {words.map((word, i) => <option key={word} value={i}>{i}</option>)}
       </select></label>
       <label>Binary word<input ref={binaryField} type="text" spellCheck={false} autoComplete="off" value={draft} aria-invalid={raw < 0}
-        onChange={e => setDraft(e.target.value.replace(/\s/g, ""))} /></label>
+        onChange={e => { setTracking(false); setDraft(e.target.value.replace(/\s/g, "")); }} /></label>
       <button type="button" className="secondary-action" onClick={() => reset(payload)}>Reset bits</button>
     </div>
     {raw >= 0 && <div className="v14-bits" role="group" aria-label="Flip bits from highest to lowest">
       {Array.from(draft, (bit, i) => {
-        const mask = 1 << (13 - i);
-        return <button type="button" key={i} aria-label={`Bit ${13 - i}`} aria-pressed={bit === "1"}
-          className={result && (result.mask & mask) ? "different" : ""}
-          onClick={() => setDraft(bits14(raw ^ mask))}>{bit}</button>;
+        const position = 13 - i;
+        const changed = changedBit(edit?.mask ?? 0, position);
+        return <button type="button" key={i} aria-label={`Bit ${position}${changed ? ", different" : ""}`} aria-pressed={bit === "1"}
+          className={changed ? "different" : ""}
+          onClick={() => toggle(position)}>{bit}</button>;
       })}
     </div>}
     <div role="status" aria-live="polite">
-      {raw < 0 ? <p>Enter exactly 14 digits using only 0 and 1.</p> : !result
+      {raw < 0 ? <p>Enter exactly 14 digits using only 0 and 1.</p> : tracking && edit && !result
+        ? <p>{edit.flips} bits differ from payload {payload}. That exceeds the two-bit limit. Undo a highlighted change or reset the bits.</p>
+        : !result
         ? <p>Word {raw} has no candidate within two bit flips.</p>
         : <>
           <p>{result.flips === 0 ? `Valid word · ${raw}` : `Possible original · ${bits14(result.word)} · ${result.flips} bit${result.flips === 1 ? "" : "s"} different`}</p>

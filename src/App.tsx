@@ -4,6 +4,7 @@ import ZeroThinkWorkspace from "./ZeroThinkWorkspace";
 import NotesWorkspace from "./NotesWorkspace";
 import ManagedLocalSetup, { useManagedLocalStatus } from "./ManagedLocalSetup";
 import V14Tool from "./V14Tool";
+import { searchCommands } from "./lib/commands";
 
 type View = "home" | "notes" | "zerothink" | "shield" | "agents" | "pilot" | "settings" | `service:${ServiceId}`;
 type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -810,7 +811,7 @@ function Copilot({ settings, storeManaged, onOpenSettings, onSettingsSaved }: { 
     <div className="chat-compose"><textarea disabled={!ready || busy} value={input} onChange={(event) => setInput(event.target.value)} onKeyDown={keyDown} placeholder={ready ? `Ask ${providerLabel}…` : "Set up built-in CPU AI or select an API profile"} rows={2} />{busy ? <button onClick={() => void stop()} aria-label="Stop Assistant request">Stop · Esc</button> : <button onClick={send} disabled={!input.trim() || !ready} aria-label="Send"><Icon name="send" size={18} /></button>}<small>{ready ? "Enter to send · Shift+Enter newline · Ctrl+L clear · Ctrl+J toggle" : "Core ZERO ONE features do not require an AI model"}</small></div>
   </aside>;
 }
-function CommandPalette({ onClose, onNavigate }: { onClose: () => void; onNavigate: (view: View) => void }) {
+function CommandPalette({ onClose, onNavigate, localWorkspace }: { onClose: () => void; onNavigate: (view: View) => void; localWorkspace: boolean }) {
   const [query, setQuery] = useState("");
   const paletteRef = useRef<HTMLDivElement>(null);
   const trapFocus = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -822,16 +823,7 @@ function CommandPalette({ onClose, onNavigate }: { onClose: () => void; onNaviga
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   };
-  const actions = useMemo(() => [
-    { label: "Open ZeroThink", hint: "Local research and evidence maps", view: "zerothink" as View },
-    { label: "Open ZNotes", hint: "Private on-device notes", view: "notes" as View },
-    { label: "Open command center", hint: "Dashboard", view: "home" as View },
-    { label: "Open ZSEC Shield", hint: "Deterministic endpoint security", view: "shield" as View },
-    { label: "Inspect 16-agent lattice", hint: "Autonomy", view: "agents" as View },
-    { label: "Open Browser Pilot", hint: "One-tab governed browser control", view: "pilot" as View },
-    ...SERVICES.map((service) => ({ label: `Open ${service.name}`, hint: service.eyebrow, view: `service:${service.id}` as View })),
-    { label: "Open secure settings", hint: "Configuration", view: "settings" as View },
-  ].filter((action) => `${action.label} ${action.hint}`.toLowerCase().includes(query.toLowerCase())), [query]);
+  const actions = useMemo(() => searchCommands(query, localWorkspace), [query, localWorkspace]);
   return (
     <div className="palette-backdrop" onMouseDown={onClose}>
       <div ref={paletteRef} className="command-palette" role="dialog" aria-modal="true" aria-label="ZERO ONE command palette" onKeyDown={trapFocus} onMouseDown={(event) => event.stopPropagation()}>
@@ -1027,7 +1019,7 @@ export default function App() {
         </div>
       </main>
       <Copilot settings={settings} storeManaged={storeManaged} onOpenSettings={() => navigate("settings")} onSettingsSaved={setSettings} />
-      {palette && <CommandPalette onClose={closePalette} onNavigate={navigate} />}
+      {palette && <CommandPalette onClose={closePalette} onNavigate={navigate} localWorkspace={settings.openZeroAssistantMode !== "server"} />}
       {!settings.onboardingCompleted && <Welcome storeManaged={storeManaged} onFinish={() => completeOnboarding()} onSetup={() => { void window.zeroOne.saveSettings({ ...settings, onboardingCompleted: true, assistantProvider: "openzero", openZeroAssistantMode: "local", localRuntimeMode: "managed" }).then((saved) => { setSettings(saved); setAutoSetupRequested(true); navigate("service:openzero"); }); }} />}
     </div>
   );
