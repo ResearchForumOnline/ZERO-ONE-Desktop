@@ -1,4 +1,4 @@
-// Optional independent check with Node 24 and ZMath Code 0.1.9.
+// Node 24. Use ZMath Code 0.1.9+ for recovery checks, 0.1.11 for --host.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -26,7 +26,7 @@ if (verifyHost) {
     const output = join(dir, "inspect.mjs");
     execFileSync(compiler, ["emit-host", "zmath/inspect.zm", "-o", output]);
     const read = file => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-    assert.ok(read(output) === read("src/inspect.mjs"), "Regenerate src/inspect.mjs with ZMath Code 0.1.10");
+    assert.ok(read(output) === read("src/inspect.mjs"), "Regenerate src/inspect.mjs with ZMath Code 0.1.11");
     console.log("Bundled module matches fresh ZMath output.");
   } finally {
     rmSync(dir, { recursive: true, force: true });
