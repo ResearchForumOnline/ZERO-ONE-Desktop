@@ -30,3 +30,21 @@ This checks the generated search table and integer module, every possible 14-bit
 To regenerate the inspector, use an unused output name, review the result and replace the bundled file in src. Run the full check again.
 
     zmath emit-host zmath/inspect.zm -o inspect.mjs
+
+## Local model startup and reply budget
+
+[The runtime program](runtime.zm) runs in Electron's main process through [the bundled CommonJS module](../electron/runtime.cjs). You can use Local AI offline without installing the compiler. The program checks the selected model's RAM requirement and the free blocks needed to finish a download with 512 MiB left over. It uses the smaller of the available CPU allocation and online count, halves it and keeps the result between one and eight workers.
+
+On a 16 GiB machine the context is 8,192 tokens. A requested 2,048-token reply leaves 5,632 tokens for the measured input after a 512-token allowance for template and control text. The host tokenizes a single snapshot of the conversation and uses the same snapshot for generation. An over-budget request stops before generation. This check uses the server's token count of the serialized input plus the allowance. It is an estimate of the final formatted prompt.
+
+The host owns file verification, the loopback process and conversation text. Only sizes, message lengths and counts enter the ZMath program. The Node fixture uses a local test engine adapter and makes no model download.
+
+Use Node 24. The first check uses ZMath Code 0.1.12 to compare a fresh ES module with the installed decisions. The second requires the 0.1.13 script emitter to verify CommonJS output. Substitute paths to each compiler.
+
+    node scripts/check-runtime.mjs zmath-0.1.12 mjs
+    node scripts/check-runtime.mjs zmath-0.1.13 cjs
+    node --test electron/managed-local-runtime.node.cjs
+
+After a policy edit, choose an unused filename in the repository root, for example `zmath-0.1.13 emit-host zmath/runtime.zm -o runtime.cjs`. Review this output, replace `electron/runtime.cjs` with it and repeat both checks. Keep the generated module in the Electron payload.
+
+When a server restarts an interrupted download with a full response, the ZMath policy identifies it separately from a checked range. The host writes from the start without first truncating the partial. Only the exact pinned size and complete digest permit a model to load.

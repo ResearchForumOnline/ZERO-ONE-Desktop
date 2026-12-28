@@ -154,3 +154,120 @@ test('ordinary SSE completion retains all text and actual terminal usage', async
 test('early streamed Agent action never fabricates terminal usage', async () => { const f = await fixture(); try { const result = await f.manager.complete({ messages: [{ role: 'user', content: 'finish' }], stage: 'project-agent' }); assert.equal(result.streamedAction, true); assert.equal(result.usage, undefined); assert.equal(result.timings, undefined); } finally { await f.cleanup(); } });
 test('native engine uses pure content parsing because ZERO ONE owns tool validation', async () => { const f = await fixture(); try { await f.manager.ensureReady(); assert.ok(f.spawned[0].args.includes('--skip-chat-parsing')); assert.ok(f.spawned[0].args.includes('--jinja')); assert.equal(f.spawned[0].args[f.spawned[0].args.indexOf('--reasoning') + 1], 'off'); } finally { await f.cleanup(); } });
 test('SSE transport and malformed UTF8 cannot exceed the bounded reader', async () => { const oversized = new Response(Buffer.alloc(2 * 1024 ** 2 + 1, 32), { headers: { 'content-type': 'text/event-stream' } }); await assert.rejects(readFirstAction(oversized), /byte limit/); const badUtf8 = new Response(Uint8Array.of(0xc3, 0x28), { headers: { 'content-type': 'text/event-stream' } }); await assert.rejects(readFirstAction(badUtf8)); });
+
+test('ZMath plans both CPU switches from the process allocation and enforces model-specific RAM', async () => {
+  for (const [gb, cores, allowed, expected, ctx] of [[8, 12, 3, 1, 4096], [16, 32, 6, 3, 8192], [24, 10, 99, 5, 8192], [32, 128, 64, 8, 8192]]) {
+    const f = await fixture({ totalRamBytes: gb * 1024 ** 3, cpuCount: cores, availableCpuCount: allowed, fit3: gb >= 16 });
+    try {
+      await f.manager.ensureReady();
+      const args = f.spawned[0].args;
+      for (const [flag, value] of [['-t', expected], ['-tb', expected], ['-c', ctx]]) {
+        assert.ok(args.includes(flag));
+        assert.equal(args[args.indexOf(flag) + 1], String(value));
+      }
+      assert.equal(f.manager.status().contextSize, ctx);
+    } finally { await f.cleanup(); }
+  }
+});
+
+test('unknown hardware capacity cannot permit downloading or starting an engine', async () => {
+  for (const overrides of [{ totalRamBytes: 0 }, { totalRamBytes: NaN },
+    { statfsImpl: async () => ({ bavail: NaN, bsize: 4096 }) },
+    { statfsImpl: async () => ({ bavail: 1e9, bsize: NaN }) }]) {
+    const f = await fixture(overrides);
+    try {
+      await assert.rejects(f.manager.ensureReady(), /RAM|disk space/);
+      assert.equal(f.requests.length, 0);
+      assert.equal(f.spawned.length, 0);
+    } finally { await f.cleanup(); }
+  }
+});
+
+test('context and reply use one snapshot when the chat changes during tokenization', async () => {
+  const messages = [{ role: 'user', content: 'initial' }];
+  let seen, posted;
+  const f = await fixture({ fit3: true, fetchImpl: async (url, opts) => {
+    if (url.endsWith('/health')) return new Response('{}');
+    if (url.endsWith('/tokenize')) {
+      seen = JSON.parse(JSON.parse(opts.body).content);
+      messages[0].content = 'another request'.repeat(4000);
+      messages.push({ role: 'assistant', content: 'unverified' });
+      return Response.json({ tokens: Array(5632).fill(1) });
+    }
+    assert.ok(url.endsWith('/v1/chat/completions'));
+    posted = JSON.parse(opts.body);
+    return sseResponse([delta('done'), '[DONE]']).response;
+  } });
+  try {
+    await f.manager.complete({ messages, maxTokens: 9000 });
+    assert.deepEqual(seen, [{role: 'user', content: 'initial'}]);
+    assert.deepEqual(posted.messages, seen);
+    assert.equal(posted.max_tokens, 2048);
+  } finally { await f.cleanup(); }
+});
+
+test('unsafe token counts and malformed records never reach generation', async () => {
+  let reply = 0, reading;
+  const f = await fixture({ fit3: true, fetchImpl: async url => {
+    if (url.endsWith('/health')) return new Response('{}');
+    if (url.endsWith('/tokenize')) return Response.json({ tokens: reading });
+    reply++; throw new Error('unexpected generation');
+  } });
+  try {
+    for (reading of [[], [null], [1,-1], ['1'], [2.1], null, Array(5633).fill(1)]) {
+      await assert.rejects(f.manager.complete({ messages: [{ role: 'user', content: 'x' }], maxTokens: 2048 }), /context/);
+      assert.equal(f.manager.busy(), false);
+    }
+    assert.equal(reply, 0);
+  } finally { await f.cleanup(); }
+});
+
+test('conversation size guard checks every message before startup', async () => {
+  const f = await fixture({ totalRamBytes: 8 * 1024 ** 3 });
+  try {
+    for (const messages of [[], new Array(2), [null], [{role:'user', content: 1}], Array(65).fill({role:'user',content:'x'})]) {
+      await assert.rejects(f.manager.complete({messages}), /request is invalid/);
+    }
+    await assert.rejects(f.manager.complete({messages:[{role:'user',content:'a'.repeat(9999)},{role:'assistant',content:'bc'}]}), /too long/);
+    assert.equal(f.spawned.length, 0);
+  } finally { await f.cleanup(); }
+});
+
+test('a server ignoring Range cannot truncate the previous partial on a short replay', async () => {
+  const bytes = Buffer.from('GGUF verified test model');
+  const requests = [];
+  const f = await fixture({ fetchImpl: async (url, opts) => {
+    if (url.endsWith('/health')) return new Response('{}');
+    requests.push(opts.headers.Range);
+    return new Response(requests.length === 1 ? bytes.subarray(0, 3) : bytes);
+  } });
+  try {
+    const path = f.manager.modelPath + '.partial';
+    await fs.writeFile(path, bytes.subarray(0, 9));
+    await assert.rejects(f.manager.ensureReady(), /interrupted/);
+    assert.deepEqual(await fs.readFile(path), bytes.subarray(0, 9));
+    assert.equal(f.spawned.length, 0);
+    await f.manager.ensureReady();
+    assert.deepEqual(requests, ['bytes=9-', 'bytes=9-']);
+    assert.deepEqual(await fs.readFile(f.manager.modelPath), bytes);
+  } finally { await f.cleanup(); }
+});
+
+test('malformed lengths and ranges release the response without touching a partial', async () => {
+  for (const [status, length, range] of [[200, '0'], [200, '1e2'], [200, '-1'],
+    [200, '9007199254740992'], [206, '3', 'bytes 0-2/3'], [503, '2']]) {
+    let cancelled = 0;
+    const f = await fixture({fetchImpl: async () => new Response(
+      new ReadableStream({ cancel() { cancelled++; } }),
+      { status, headers: { 'content-length': length, 'content-range': range || '' } }
+    )});
+    try {
+      const path = f.manager.modelPath + '.partial';
+      await fs.writeFile(path, 'GGUF');
+      await assert.rejects(f.manager.ensureReady(), /size|range|failed/);
+      assert.equal(await fs.readFile(path, 'utf8'), 'GGUF');
+      assert.equal(cancelled, 1);
+      assert.equal(f.spawned.length, 0);
+    } finally { await f.cleanup(); }
+  }
+});

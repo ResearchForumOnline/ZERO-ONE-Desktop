@@ -7,6 +7,16 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const manifest = require('./managed-local-runtime-manifest.json');
+const { zmathNumber: plan } = require('./runtime.cjs');
+// Only exact counts cross the ZMath boundary. Device readings that cannot
+// be represented must never clear a memory or disk guard.
+const count = value => Number.isSafeInteger(value) && value >= 0 ? value : 0;
+function requestCount(value) {
+  const n = Math.floor(value);
+  if (Number.isSafeInteger(n)) return n;
+  if (Number.isNaN(n)) return 0;
+  return n > 0 ? Number.MAX_SAFE_INTEGER : Number.MIN_SAFE_INTEGER;
+}
 const { verifySelectedModel } = require('./fit3.cjs');
 const hashFile = async (file, signal) => { signal?.throwIfAborted(); const h = crypto.createHash('sha256'); const stream = createReadStream(file, { signal }); for await (const chunk of stream) { signal?.throwIfAborted(); h.update(chunk); } return h.digest('hex'); };
 const allowedDownload = value => { const u = new URL(value); if (u.protocol !== 'https:' || u.username || u.password || !(['huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs-us-1.huggingface.co', 'cas-bridge.xethub.hf.co'].includes(u.hostname) || u.hostname.endsWith('.hf.co'))) throw new Error('Model download redirect was refused.'); return u.href; };
@@ -87,8 +97,8 @@ function createManagedLocalRuntime(options) {
   const external = spec.id === manifest.fit3.id;
   const platform = options.platform || process.platform;
   const arch = options.arch || process.arch;
-  const totalRam = options.totalRamBytes || os.totalmem();
-  const contextSize = totalRam >= 16 * 1024 ** 3 ? 8192 : 4096;
+  const totalRam = count(options.totalRamBytes ?? os.totalmem());
+  const contextSize = plan('context_size', totalRam);
   let state = { phase: 'idle', modelId: spec.id, model: spec.name, downloadedBytes: 0, totalBytes: spec.bytes, detail: external ? 'Choose your existing Fit 3 GGUF to start this session.' : 'Local AI is ready to set up.', cpuOnly: true, contextSize };
   let pending, controller, child, token, base, generation, generationActive = false;
   const update = values => { state = { ...state, ...values }; try { onStatus({ ...state }); } catch {} };
@@ -118,7 +128,7 @@ function createManagedLocalRuntime(options) {
     if (offset > spec.bytes) { await fs.unlink(partial); offset = 0; }
     if (offset === spec.bytes) { update({ phase: 'verifying' }); if (await hashFile(partial, signal) === spec.sha256) { await fs.rename(partial, modelPath); return; } await fs.unlink(partial); offset = 0; }
     const disk = await (options.statfsImpl || fs.statfs)(dataDir);
-    if (Number(disk.bavail) * Number(disk.bsize) < spec.bytes - offset + 512 * 1024 ** 2) throw new Error('Local AI needs more free disk space. Free at least 4 GB and retry.');
+    if (plan('room_to_download', count(Number(disk.bavail)), count(Number(disk.bsize)), spec.bytes, offset) !== 1) throw new Error('Local AI needs more free disk space. Free at least 4 GB and retry.');
     update({ phase: 'downloading', downloadedBytes: offset, detail: 'Downloading your OpenZero model. You can cancel and resume later.' });
     let url = `https://huggingface.co/${spec.id}/resolve/${spec.revision}/${encodeURIComponent(spec.file)}`;
     let response;
@@ -127,14 +137,42 @@ function createManagedLocalRuntime(options) {
       if (![301, 302, 303, 307, 308].includes(response.status)) break;
       const location = response.headers.get('location'); await response.body?.cancel(); if (!location) throw new Error('Model redirect was incomplete.'); url = new URL(location, url).href; response = null;
     }
-    if (!response || ![200, 206].includes(response.status)) throw new Error('Model download failed. Check your connection and retry.');
-    if (response.status === 206 && response.headers.get('content-range') !== `bytes ${offset}-${spec.bytes - 1}/${spec.bytes}`) throw new Error('Model resume range was invalid.');
-    if (response.status === 200) offset = 0;
-    const declared = Number(response.headers.get('content-length'));
-    if (declared && declared !== spec.bytes - offset) throw new Error('Model download size did not match the pinned release.');
-    const handle = await fs.open(partial, offset ? 'a' : 'w');
-    let received = offset, last = 0;
-    try { for await (const chunk of response.body) { if (signal.aborted) throw new Error('Setup cancelled.'); received += chunk.length; if (received > spec.bytes) throw new Error('Model download exceeded its pinned size.'); await handle.write(chunk); if (Date.now() - last > 150) { update({ downloadedBytes: received }); last = Date.now(); } } } finally { await handle.close(); }
+    // Reject unusable responses before opening a partial for writing.
+    let handle, received, last = 0;
+    try {
+      signal.throwIfAborted();
+      if (!response?.body || ![200, 206].includes(response.status)) throw new Error('Model download failed. Check your connection and retry.');
+      if (response.status === 206 && response.headers.get('content-range') !== `bytes ${offset}-${spec.bytes - 1}/${spec.bytes}`) throw new Error('Model resume range was invalid.');
+      const length = response.headers.get('content-length');
+      const declared = length === null ? -1 : /^\d+$/.test(length) ? count(Number(length)) : 0;
+      const mode = plan('download_mode', response.status, offset, spec.bytes, declared);
+      if (mode < 0) throw new Error('Model download size did not match the pinned release.');
+      // A full replay may stop early. Leave any bytes beyond its last
+      // write intact so the next attempt can resume the original file.
+      handle = await fs.open(partial, mode === 0 ? 'wx' : 'r+').catch(async error => {
+        if (mode !== 0 || error.code !== 'EEXIST') throw error;
+        return fs.open(partial, 'r+');
+      });
+      if ((await handle.stat()).size !== offset) throw new Error('Model download changed. Retry to resume.');
+      received = mode === 1 ? offset : 0;
+      if (mode === 2) update({ downloadedBytes: 0, detail: 'The server restarted the download. Checking the full model.' });
+      for await (const chunk of response.body) {
+        signal.throwIfAborted();
+        if (chunk.length > spec.bytes - received) throw new Error('Model download exceeded its pinned size.');
+        let written = 0;
+        while (written < chunk.length) {
+          signal.throwIfAborted();
+          const part = await handle.write(chunk, written, chunk.length - written, received + written);
+          if (!part.bytesWritten) throw new Error('Model download interrupted during a write. Retry to resume.');
+          written += part.bytesWritten;
+        }
+        received += written;
+        if (Date.now() - last > 150) { update({ downloadedBytes: received }); last = Date.now(); }
+      }
+    } finally {
+      if (response?.body && !response.body.locked) await response.body.cancel().catch(() => {});
+      await handle?.close();
+    }
     if (received !== spec.bytes) throw new Error('Download interrupted. Retry to resume the model download.');
     update({ phase: 'verifying', downloadedBytes: received, detail: 'Checking the model SHA-256. This can take a minute.' });
     if (await hashFile(partial, signal) !== spec.sha256) { await fs.unlink(partial); throw new Error('Model verification failed. Retry to download a fresh copy.'); }
@@ -145,7 +183,9 @@ function createManagedLocalRuntime(options) {
     if (signal.aborted) throw new Error('Setup cancelled.');
     update({ phase: 'starting', detail: 'Loading the model on your CPU. The first start can take a few minutes.' });
     const port = await (options.portImpl || freePort)(); token = crypto.randomBytes(32).toString('hex'); base = `http://127.0.0.1:${port}`;
-    const threads = Math.max(1, Math.min(8, Math.floor((options.cpuCount || os.cpus().length) / 2)));
+    const online = count(options.cpuCount ?? os.cpus().length);
+    const available = count(options.availableCpuCount ?? options.cpuCount ?? os.availableParallelism?.() ?? online);
+    const threads = plan('worker_threads', online, available);
     // No API key appears in command arguments or diagnostics. No shell, remote listener, GPU or UI.
     const args = ['-m', modelPath, '--host', '127.0.0.1', '--port', String(port), '-ngl', '0', '-t', String(threads), '-tb', String(threads), '-c', String(contextSize), '--parallel', '1', '--jinja', '--skip-chat-parsing', '--reasoning', 'off', '--no-webui', '--no-warmup'];
     args.push('--offline', '--no-slots', '--device', 'none');
@@ -177,7 +217,7 @@ function createManagedLocalRuntime(options) {
     controller = new AbortController(); const combined = signal ? AbortSignal.any([signal, controller.signal, AbortSignal.timeout(2 * 60 * 60 * 1000)]) : AbortSignal.any([controller.signal, AbortSignal.timeout(2 * 60 * 60 * 1000)]);
     pending = (async () => {
       try {
-        if (totalRam < spec.minimumRamBytes) throw new Error(external
+        if (plan('model_allowed', totalRam, count(spec.minimumRamBytes)) !== 1) throw new Error(external
           ? 'Fit 3 requires at least 16 GB RAM in ZERO ONE. Try the lightweight Gemma model instead.'
           : 'This model needs at least 8 GB RAM. Choose your own API in the Vault on this computer.');
         const executable = await verifyRuntime();
@@ -194,21 +234,30 @@ function createManagedLocalRuntime(options) {
     try { return await pending; } finally { pending = null; controller = null; }
   }
   async function complete({ messages, maxTokens = 1024, temperature = 0.6, signal, stage } = {}) {
-    if (!Array.isArray(messages) || !messages.length || messages.length > 64 || messages.some(m => !['system', 'user', 'assistant'].includes(m.role) || typeof m.content !== 'string')) throw new Error('Local AI request is invalid.');
-    if (messages.reduce((n, m) => n + m.content.length, 0) > (contextSize === 8192 ? 24000 : 10000)) throw new Error('Local AI input is too long. Select fewer sources or shorten the conversation; no content has been silently removed.');
+    if (!Array.isArray(messages) || messages.length > 64) throw new Error('Local AI request is invalid.');
+    const input = plan('input_status', contextSize, Array.from(messages, m =>
+      ['system', 'user', 'assistant'].includes(m?.role) && typeof m.content === 'string' ? m.content.length : -1));
+    if (input === 0) throw new Error('Local AI request is invalid.');
+    if (input !== 1) throw new Error('Local AI input is too long. Select fewer sources or shorten the conversation; no content has been silently removed.');
     if (generationActive) throw new Error('Local AI is already answering. Wait or cancel the current request.');
+    // Keep exactly one snapshot across engine launch and tokenization.
+    // A caller may edit the conversation while the device is loading.
+    const prompt = JSON.stringify(messages);
     generationActive = true;
     try { await ensureReady({ signal }); generation = new AbortController(); const combined = AbortSignal.any([generation.signal, AbortSignal.timeout(15 * 60 * 1000), ...(signal ? [signal] : [])]);
-      const outputLimit = Math.max(1, Math.min(2048, Math.floor(maxTokens) || 1024));
       const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
-      const tokenResponse = await fetchImpl(base + '/tokenize', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ content: JSON.stringify(messages), add_special: true }) });
+      const tokenResponse = await fetchImpl(base + '/tokenize', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ content: prompt, add_special: true }) });
       if (!tokenResponse.ok) throw new Error('The local engine could not check the context budget. Retry.');
       const tokenData = await tokenResponse.json();
-      if (!Array.isArray(tokenData.tokens) || tokenData.tokens.length + outputLimit + 512 > contextSize) throw new Error('Local AI context is full. Select fewer sources or shorten the conversation; no content has been silently removed.');
+      const tokens = tokenData?.tokens;
+      if (!Array.isArray(tokens) || !tokens.length) throw new Error('The local engine could not check the context budget. Retry.');
+      const outputLimit = plan('reply_limit', contextSize, tokens.length, requestCount(maxTokens));
+      if (outputLimit === 0) throw new Error('Local AI context is full. Select fewer sources or shorten the conversation; no content has been silently removed.');
+      if (!tokens.every(token => Number.isSafeInteger(token) && token >= 0)) throw new Error('The local engine could not check the context budget. Retry.');
       const samplingTemperature = Number.isFinite(Number(temperature)) ? Math.max(0, Math.min(1.5, Number(temperature))) : 0.6;
       const actionRequest = stage === 'project-agent';
       const format = actionRequest ? { response_format: { type: 'json_schema', schema: require('./agent-action-schema.cjs').AGENT_ACTION_SCHEMA } } : {};
-      const r = await fetchImpl(base + '/v1/chat/completions', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ model: spec.alias || spec.name, messages, max_tokens: outputLimit, temperature: samplingTemperature, stream: true, stream_options: { include_usage: true }, ...format }) });
+      const r = await fetchImpl(base + '/v1/chat/completions', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ model: spec.alias || spec.name, messages: JSON.parse(prompt), max_tokens: outputLimit, temperature: samplingTemperature, stream: true, stream_options: { include_usage: true }, ...format }) });
       if (!r.ok) throw new Error('Local AI could not answer. Shorten the request and retry.');
       if (actionRequest) { const text = await readFirstAction(r, { signal: combined, abortGeneration: () => generation?.abort() }); return { text, model: spec.name, streamedAction: true }; }
       const result = await readFirstAction(r, { signal: combined, abortGeneration: () => generation?.abort(), actionRequest: false });

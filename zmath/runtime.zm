@@ -1,0 +1,81 @@
+# Local llama-server policy. The host reads hardware and validates files.
+# Keep the user's chosen model and never trim a message or a requested reply.
+fn model_allowed(memory: i64, required: i64) -> i64:
+    if required < 1 or memory < required:
+        return 0
+    return 1
+
+fn context_size(memory: i64) -> i64:
+    if memory >= 17179869184:
+        return 8192
+    return 4096
+
+# CPU capacity is the lower of online hardware and process availability.
+# Leave half the logical processors free where possible.
+fn worker_threads(online: i64, available: i64) -> i64:
+    return min(8, max(1, min(online, available) / 2))
+
+# Keep 512 MiB free after downloading the missing suffix, including a resume.
+fn room_to_download(blocks: i64, block_bytes: i64, bytes: i64, offset: i64) -> i64:
+    if blocks <= 0 or block_bytes <= 0 or bytes < 1 or offset < 0 or offset > bytes:
+        return 0
+    if bytes > 9007199254740991 or block_bytes > 9007199254740991:
+        return 0
+    let required = bytes - offset + 536870912
+    # Ceiling in blocks, without multiplying large filesystem counters.
+    if blocks < 1 + (required - 1) / block_bytes:
+        return 0
+    return 1
+
+# Ordered UTF-16 lengths only. The host keeps message text private.
+# 0 = malformed conversation, 1 = ready for tokenization, 2 = too long.
+fn input_status(context: i64, lengths: vec) -> i64:
+    if len(lengths) < 1 or len(lengths) > 64:
+        return 0
+    let remaining = 10000
+    if context == 8192:
+        remaining = 24000
+    elif context != 4096:
+        return 0
+    for i in range(len(lengths)):
+        if lengths[i] < 0:
+            return 0
+        if lengths[i] > remaining:
+            return 2
+        remaining = remaining - lengths[i]
+    return 1
+
+# A budget is a hard cap. Reserve 512 tokens for the template and control
+# text. Reject an over-budget request rather than silently shrinking it.
+fn reply_limit(context: i64, prompt_tokens: i64, requested: i64) -> i64:
+    if context != 4096 and context != 8192:
+        return 0
+    if prompt_tokens < 1 or prompt_tokens > context:
+        return 0
+    let limit = max(1, min(2048, requested))
+    if requested == 0:
+        limit = 1024
+    if limit > context - 512 - prompt_tokens:
+        return 0
+    return limit
+
+# -1 invalid, 0 fresh file, 1 append a checked suffix, 2 overwrite a
+# retained partial from the start because the host ignored Range.
+# A missing Content-Length is -1. The pinned digest is still mandatory.
+fn download_mode(status: i64, offset: i64, size: i64, declared: i64) -> i64:
+    if offset < 0 or offset >= size or size > 9007199254740991:
+        return -1
+    let expected = size
+    let mode = 0
+    if status == 206:
+        expected = size - offset
+        if offset > 0:
+            mode = 1
+    elif status == 200:
+        if offset > 0:
+            mode = 2
+    else:
+        return -1
+    if declared != -1 and declared != expected:
+        return -1
+    return mode

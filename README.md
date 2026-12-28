@@ -30,7 +30,7 @@ Use the authenticated [latest ZERO ONE release](https://github.com/ResearchForum
 | Linux x64 | `ZERO-ONE-*-linux-x86_64.AppImage` | Make executable and open |
 | Debian/Ubuntu x64 | `ZERO-ONE-*-linux-amd64.deb` | Open with the software installer or use `sudo apt install ./ZERO-ONE-*-linux-amd64.deb` |
 
-Current source version is **8.8.0**. [Release notes](store/RELEASE_NOTES_8.8.0.md) cover offline command search, safer bit editing and the new signed comparison.
+Current source version is **8.9.0**. [Release notes](store/RELEASE_NOTES_8.9.0.md) cover local engine capacity, interrupted downloads and consistent prompt checks.
 
 Open **OpenZero** and select **SpectraMind Q · Fit 3** to use an existing TalkToAi Code GGUF. Review its terms and choose the file for this session. ZERO ONE verifies the full file before starting the built-in CPU engine. See [model requirements](docs/MANAGED_LOCAL_RUNTIME.md).
 
@@ -40,7 +40,7 @@ The [ZMath source](zmath/inspect.zm) runs through a bundled [JavaScript module](
 
 See [offline search and bit edits](zmath/README.md) for the complete verification steps. In the inspector, expand **Compare signed weights** and choose **Try cancellation** to compare the products even when the two totals agree.
 
-Developers can regenerate the module with [ZMath Code 0.1.12](https://github.com/ResearchForumOnline/ZMath-Code) using `zmath emit-host zmath/inspect.zm -o src/inspect.mjs`. To compare all 16,384 recovery decisions with the external compiler, put `zmath` 0.1.9 or later on PATH and run `node scripts/check-v14.mjs` with Node 24.
+Developers can regenerate the module with [ZMath Code 0.1.12](https://github.com/ResearchForumOnline/ZMath-Code) by writing to an unused path with `zmath emit-host zmath/inspect.zm -o inspect.mjs` and comparing it to `src/inspect.mjs`. To compare all 16,384 recovery decisions with the external compiler, put `zmath` 0.1.9 or later on PATH and run `node scripts/check-v14.mjs` with Node 24.
 
 Use `node scripts/check-v14.mjs --host /path/to/zmath` with version 0.1.12 to compare the bundled module with a fresh build as well.
 

@@ -1,5 +1,9 @@
 # ZERO ONE Store readiness
 
+## ZERO ONE 8.9.0 release gate
+
+Check the x64 8.9.0.0 candidate on a clean machine and as an upgrade. Verify the selected local model and user data survive the upgrade. Cancel a local model download, retry and check its size and digest before startup. Verify Local AI requests stay within the selected context and a long prompt returns an actionable message without truncation. Repeat the installation, permission and offline checks below.
+
 ## ZERO ONE 8.8.0 release gate
 
 Validate the x64 Store package 8.8.0.0 on an installed device. While offline, open the command palette and search for **pilot browser**, then **V 14** in local mode. In the V14 inspector, start with payload 16, toggle the four rightmost bits and check that all four changes are marked without suggesting another payload. Undo two changes. In the signed comparison choose **Try cancellation** and change Input 1 to 2. Expect a correct total of 1 and a misread total of −15. Repeat the existing installation, model and permission checks.
