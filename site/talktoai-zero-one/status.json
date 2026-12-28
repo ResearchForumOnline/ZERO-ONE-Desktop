@@ -1,20 +1,22 @@
 {
   "product": "ZERO ONE",
-  "updated": "2026-08-14T02:10:00Z",
+  "updated": "2026-12-28T12:53:50Z",
   "desktop": {
-    "version": "7.9.2",
-    "windows": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v7.9.2/ZERO-ONE-7.9.2-win-x64.exe",
-    "sha256_windows": "39ddce641c1e5a918f5577b8335b18fb4dcd745e85acd45f54b6d07aae41bf55",
-    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v7.9.2"
+    "version": "8.8.0",
+    "windows": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.8.0/ZERO-ONE-8.8.0-win-x64.exe",
+    "sha256_windows": "a0a2fb022d6d394df300c6e44fffcf95dbf461888ad05699db07b12df0d67798",
+    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.8.0",
+    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.8.0/SHA256SUMS.txt"
   },
   "mobile": {
-    "version": "0.4.1",
-    "versionCode": 8,
+    "version": "0.7.0",
+    "versionCode": 12,
     "pwa": "https://talktoai.org/ZeroOne/app/",
-    "apk": "https://talktoai.org/ZeroOne/ZERO-ONE-0.4.1-android-release.apk",
-    "aab": "https://talktoai.org/ZeroOne/ZERO-ONE-0.4.1-android-release.aab",
-    "sha256_apk": "5B2FF302C066922D5E4597E8EE96BFD86F6354EA7205E35F6E3779ABBC545418",
-    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/tag/v0.4.1"
+    "apk": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/ZERO-ONE-0.7.0-android-release.apk",
+    "aab": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/ZERO-ONE-0.7.0-android-release.aab",
+    "sha256_apk": "020a2ee56eeb2bbf9afdd0e34ab87893895a209d2e8ba226362b1a43fd3c9419",
+    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/tag/v0.7.0",
+    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/SHA256SUMS-mobile-0.7.0.txt"
   },
   "links": {
     "install_hub": "https://talktoai.org/ZeroOne/install/",
