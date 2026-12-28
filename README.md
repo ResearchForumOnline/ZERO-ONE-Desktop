@@ -42,7 +42,9 @@ Developers can regenerate the module with [ZMath Code 0.1.11](https://github.com
 
 Use `node scripts/check-v14.mjs --host /path/to/zmath` with version 0.1.11 to compare the bundled module with a fresh build as well.
 
-Version 8.5.0 added automatic free API routing and OpenRouter, Meta, DeepSeek and Mistral profiles. [8.5 source changes](store/RELEASE_NOTES_8.5.0.md) and [provider setup](docs/API-PROVIDERS.md) describe the update. Submission 8's 8.5.0.0 package was confirmed available in Microsoft Store on 30 November 2026; installed acceptance remains unverified. See the [8.5 Store receipt](docs/qa/STORE_SUBMISSION_8.5.0.json). Public GitHub download links still target [8.4.0 installers](https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.4.0). Direct installers remain unsigned; updater verification requires matching GitHub digest and SHA256SUMS.
+Version 8.5.0 added automatic free API routing and OpenRouter, Meta, DeepSeek and Mistral profiles. [8.5 source changes](store/RELEASE_NOTES_8.5.0.md) and [provider setup](docs/API-PROVIDERS.md) describe the update. Submission 8's 8.5.0.0 package was confirmed available in Microsoft Store on 30 November 2026; installed acceptance remains unverified. See the [8.5 Store receipt](docs/qa/STORE_SUBMISSION_8.5.0.json).
+
+Download [current installers](https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/latest) for Windows, Linux or macOS. Direct installers are unsigned. The updater checks the GitHub digest and SHA256SUMS before installation.
 
 ## What is included
 
