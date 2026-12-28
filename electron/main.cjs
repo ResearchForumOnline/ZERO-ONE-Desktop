@@ -15,6 +15,7 @@ const { checkLatestStableRelease, storeManagedUpdateResult } = require("./update
 const { downloadVerifiedAsset, fetchTextLimited, parseSha256Sums, safeUpdateFilename } = require("./update-installer.cjs");
 const { classifyBrowserAction, normalizeHttpUrl, requestBrowserPlan, requestCompletionBrowserPlan } = require("./browser-pilot.cjs");
 const { createManagedLocalRuntime, manifest: managedRuntimeManifest } = require("./managed-local-runtime.cjs");
+const { fit3Filename } = require("./fit3.cjs");
 const { createResearchProjectStore, MAX_IMPORT } = require("./zerothink-projects.cjs");
 const { getProcesses: getZeroThinkProcesses } = require("./zerothink/engine.cjs");
 const { runStudio } = require("./zerothink-studio.cjs");
@@ -101,18 +102,37 @@ const browserPilotResponses = new Map();
 let browserPilotRun = null;
 let zeroThinkRun = null;
 let managedRuntime;
+let managedSetupActive = false;
 let assistantController;
 let completionRouteRevision = 0;
 function publicManagedStatus(value) {
-  return { termsAccepted: runtimeSettings.localModelTermsAcceptedRevision === managedRuntimeManifest.model.revision, phase: value.phase, modelId: value.modelId, modelName: value.model, completed: value.downloadedBytes || 0, total: value.totalBytes || 0, detail: value.detail || "" };
+  const fit3 = value.modelId === managedRuntimeManifest.fit3.id;
+  const spec = fit3 ? managedRuntimeManifest.fit3 : managedRuntimeManifest.model;
+  return { fit3, termsAccepted: runtimeSettings.localModelTermsAcceptedRevision === spec.revision, phase: value.phase, modelId: value.modelId, modelName: value.model, completed: value.downloadedBytes || 0, total: value.totalBytes || 0, detail: value.detail || "" };
+}
+function makeLocalRuntime(model, selectedFile) {
+  return createManagedLocalRuntime({
+    dataDir: path.join(app.getPath("userData"), "local-runtime"),
+    runtimeDir: app.isPackaged ? path.join(process.resourcesPath, "local-runtime") : path.join(__dirname, "..", "vendor", "local-runtime"),
+    model, selectedFile,
+    onStatus: (value) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("openzero:managed-status-progress", publicManagedStatus(value));
+    },
+  });
 }
 function localRuntime() {
-  return managedRuntime ||= createManagedLocalRuntime({ dataDir: path.join(app.getPath("userData"), "local-runtime"), runtimeDir: app.isPackaged ? path.join(process.resourcesPath, "local-runtime") : path.join(__dirname, "..", "vendor", "local-runtime"), onStatus: (value) => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("openzero:managed-status-progress", publicManagedStatus(value)); } });
+  const lastWasFit3 = runtimeSettings.localModelTermsAcceptedRevision === managedRuntimeManifest.fit3.revision;
+  return managedRuntime ||= makeLocalRuntime(lastWasFit3 ? managedRuntimeManifest.fit3 : managedRuntimeManifest.model);
 }
 function managedCompletion(signal) {
   return { localStageTimeoutMs: 600000, maxInputCharacters: os.totalmem() >= 16 * 1024 ** 3 ? 24000 : 10000, async complete(request) {
-    if (runtimeSettings.localModelTermsAcceptedRevision !== managedRuntimeManifest.model.revision) throw new Error("Open OpenZero and complete CPU setup, including model terms, before using local AI. You can also choose a server or API in the Vault.");
-    const result = await localRuntime().complete({ ...request, signal: request.signal || signal });
+    if (managedSetupActive) throw new Error("Wait for local model setup to finish.");
+    const termsError = "Open OpenZero and complete CPU setup, including model terms, before using local AI. You can also choose a server or API in the Vault.";
+    if (!runtimeSettings.localModelTermsAcceptedRevision) throw new Error(termsError);
+    const runtime = localRuntime();
+    if (!publicManagedStatus(runtime.status()).termsAccepted) throw new Error(termsError);
+    if (!runtime.modelPath) throw new Error("Choose your Fit 3 file in OpenZero for this session. ZERO ONE keeps its path private.");
+    const result = await runtime.complete({ ...request, signal: request.signal || signal });
     return { content: result.text, model: result.model, usage: result.usage ? { inputTokens: result.usage.prompt_tokens || 0, outputTokens: result.usage.completion_tokens || 0, totalTokens: result.usage.total_tokens || 0 } : undefined };
   } };
 }
@@ -345,7 +365,7 @@ async function loadSettingsInternal() {
     localResourceProfile: ["low-memory", "balanced", "performance"].includes(stored.localResourceProfile) ? stored.localResourceProfile : DEFAULT_SETTINGS.localResourceProfile,
     localRuntimeMode: stored.localRuntimeMode === "ollama" ? "ollama" : "managed",
     managedLocalConfigured: stored.managedLocalConfigured === true,
-    localModelTermsAcceptedRevision: stored.localModelTermsAcceptedRevision === managedRuntimeManifest.model.revision ? stored.localModelTermsAcceptedRevision : "",
+    localModelTermsAcceptedRevision: [managedRuntimeManifest.model.revision, managedRuntimeManifest.fit3.revision].includes(stored.localModelTermsAcceptedRevision) ? stored.localModelTermsAcceptedRevision : "",
     mediaEnabled: Boolean(stored.mediaEnabled),
     launchAtLogin: IS_WINDOWS_STORE ? false : Boolean(stored.launchAtLogin),
     closeToTray: stored.closeToTray !== false,
@@ -1573,27 +1593,48 @@ async function chatViaLocalOllama(request, preferredModel) {
   }
 }
 
-/** Ask ZMail to refresh through its own server-controlled session policy. */
 ipcMain.handle("openzero:managed-status", async (event) => { requireTrustedIpcSender(event); return publicManagedStatus(localRuntime().status()); });
 ipcMain.handle("openzero:managed-setup", async (event, input) => {
   requireTrustedIpcSender(event);
-  const selectionRevision = ++completionRouteRevision;
-  const settings = await loadSettingsInternal();
-  if (settings.localModelTermsAcceptedRevision !== managedRuntimeManifest.model.revision) {
-    if (input?.acceptTerms !== true) throw new Error("Review and accept the displayed model terms before downloading the CPU model.");
-    runtimeSettings = { ...settings, localModelTermsAcceptedRevision: managedRuntimeManifest.model.revision };
-    await atomicSettingsWrite(runtimeSettings);
-  }
-  const value = await localRuntime().ensureReady();
-  const vault = await readyVault();
-  if (completionRouteRevision === selectionRevision) {
-    await vault.selectProfile(null);
-    await saveSettingsInternal({ assistantProvider: "openzero", openZeroAssistantMode: "local", localRuntimeMode: "managed", managedLocalConfigured: true });
-  } else {
-    // A newer explicit selection wins over this earlier, possibly long download.
-    await saveSettingsInternal({ managedLocalConfigured: true });
-  }
-  return publicManagedStatus(value);
+  if (managedSetupActive || managedRuntime?.busy()) throw new Error("Finish or cancel the current local operation before switching models.");
+  if (input?.acceptTerms !== true) throw new Error("Review and accept the model terms before downloading or opening the model.");
+  managedSetupActive = true;
+  try {
+    const selectionRevision = ++completionRouteRevision;
+    const fit3 = input?.fit3 === true;
+    const spec = fit3 ? managedRuntimeManifest.fit3 : managedRuntimeManifest.model;
+    let selectedFile;
+    if (fit3) {
+      // The trusted picker is the only source of a path. It never crosses IPC.
+      const selected = await dialog.showOpenDialog(mainWindow, {
+        title: "Choose SpectraMind Q ZChip Fit 3 · UD-IQ3_S",
+        properties: ["openFile", "dontAddToRecent"],
+        filters: [{ name: "Fit 3 model", extensions: ["gguf"] }],
+      });
+      if (selected.canceled) return null;
+      if (selected.filePaths.length !== 1 || !fit3Filename(selected.filePaths[0])) throw new Error("Choose " + spec.file + " or its ZChip recovered copy.");
+      selectedFile = selected.filePaths[0];
+    }
+    const settings = await loadSettingsInternal();
+    if (completionRouteRevision !== selectionRevision || isQuitting) return null;
+    if (settings.localModelTermsAcceptedRevision !== spec.revision) {
+      const revised = { ...settings, localModelTermsAcceptedRevision: spec.revision, managedLocalConfigured: false };
+      await atomicSettingsWrite(revised);
+      runtimeSettings = revised;
+    }
+    managedRuntime?.stop();
+    managedRuntime = fit3 ? makeLocalRuntime(spec, selectedFile) : null;
+    const value = await localRuntime().ensureReady();
+    const vault = await readyVault();
+    if (completionRouteRevision === selectionRevision) {
+      await vault.selectProfile(null);
+      await saveSettingsInternal({ assistantProvider: "openzero", openZeroAssistantMode: "local", localRuntimeMode: "managed", managedLocalConfigured: true });
+    } else {
+      // A newer explicit selection wins over this earlier, possibly long download.
+      await saveSettingsInternal({ managedLocalConfigured: true });
+    }
+    return publicManagedStatus(value);
+  } finally { managedSetupActive = false; }
 });
 ipcMain.handle("openzero:managed-cancel", async (event) => { requireTrustedIpcSender(event); localRuntime().cancelSetup(); return { cancelled: true }; });
 ipcMain.handle("openzero:managed-stop", async (event) => { requireTrustedIpcSender(event); localRuntime().stop(); return publicManagedStatus(localRuntime().status()); });

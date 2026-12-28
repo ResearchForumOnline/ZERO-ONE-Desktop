@@ -7,6 +7,7 @@ const net = require('node:net');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 const manifest = require('./managed-local-runtime-manifest.json');
+const { verifySelectedModel } = require('./fit3.cjs');
 const hashFile = async (file, signal) => { signal?.throwIfAborted(); const h = crypto.createHash('sha256'); const stream = createReadStream(file, { signal }); for await (const chunk of stream) { signal?.throwIfAborted(); h.update(chunk); } return h.digest('hex'); };
 const allowedDownload = value => { const u = new URL(value); if (u.protocol !== 'https:' || u.username || u.password || !(['huggingface.co', 'cdn-lfs.huggingface.co', 'cdn-lfs-us-1.huggingface.co', 'cas-bridge.xethub.hf.co'].includes(u.hostname) || u.hostname.endsWith('.hf.co'))) throw new Error('Model download redirect was refused.'); return u.href; };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -83,14 +84,15 @@ async function readFirstAction(response, { signal, abortGeneration, actionReques
 function createManagedLocalRuntime(options) {
   const { dataDir, runtimeDir, onStatus = () => {}, fetchImpl = global.fetch, spawnImpl = spawn } = options;
   const spec = options.model || manifest.model;
+  const external = spec.id === manifest.fit3.id;
   const platform = options.platform || process.platform;
   const arch = options.arch || process.arch;
   const totalRam = options.totalRamBytes || os.totalmem();
   const contextSize = totalRam >= 16 * 1024 ** 3 ? 8192 : 4096;
-  let state = { phase: 'idle', modelId: spec.id, model: spec.name, downloadedBytes: 0, totalBytes: spec.bytes, detail: 'Local AI is ready to set up.', cpuOnly: true, contextSize };
+  let state = { phase: 'idle', modelId: spec.id, model: spec.name, downloadedBytes: 0, totalBytes: spec.bytes, detail: external ? 'Choose your existing Fit 3 GGUF to start this session.' : 'Local AI is ready to set up.', cpuOnly: true, contextSize };
   let pending, controller, child, token, base, generation, generationActive = false;
   const update = values => { state = { ...state, ...values }; try { onStatus({ ...state }); } catch {} };
-  const modelPath = path.join(dataDir, spec.file);
+  const modelPath = external ? options.selectedFile || '' : path.join(dataDir, spec.file);
   const partial = modelPath + '.partial';
   async function verifyRuntime() {
     const platformSpec = manifest.platforms[`${platform}-${arch}`];
@@ -105,6 +107,10 @@ function createManagedLocalRuntime(options) {
     return path.join(runtimeDir, platformSpec.executable);
   }
   async function fetchModel(signal) {
+    if (external) {
+      update({ phase: 'verifying', downloadedBytes: 0, detail: 'Checking the entire Fit 3 file against its release SHA-256.' });
+      return verifySelectedModel(modelPath, spec, signal, downloadedBytes => update({ downloadedBytes }));
+    }
     await fs.mkdir(dataDir, { recursive: true });
     const existing = await fs.stat(modelPath).catch(() => null);
     if (existing) { update({ phase: 'verifying', detail: 'Verifying the installed model.' }); if (existing.size === spec.bytes && await hashFile(modelPath, signal) === spec.sha256) return; await fs.rename(modelPath, modelPath + '.invalid-' + crypto.randomUUID()); update({ detail: 'A damaged model was preserved. Downloading a verified replacement.' }); }
@@ -142,11 +148,23 @@ function createManagedLocalRuntime(options) {
     const threads = Math.max(1, Math.min(8, Math.floor((options.cpuCount || os.cpus().length) / 2)));
     // No API key appears in command arguments or diagnostics. No shell, remote listener, GPU or UI.
     const args = ['-m', modelPath, '--host', '127.0.0.1', '--port', String(port), '-ngl', '0', '-t', String(threads), '-tb', String(threads), '-c', String(contextSize), '--parallel', '1', '--jinja', '--skip-chat-parsing', '--reasoning', 'off', '--no-webui', '--no-warmup'];
+    args.push('--offline', '--no-slots', '--device', 'none');
+    if (external) args.push('--alias', spec.alias, '--cache-ram', '0', '-b', '256', '-ub', '128');
+    signal.throwIfAborted();
     child = spawnImpl(executable, args, { cwd: runtimeDir, shell: false, windowsHide: true, stdio: ['ignore', 'ignore', 'ignore'], env: { PATH: process.env.PATH || '', SystemRoot: process.env.SystemRoot || '', HOME: process.env.HOME || '', TMPDIR: process.env.TMPDIR || '', TEMP: process.env.TEMP || '', LLAMA_API_KEY: token, GGML_BACKEND_PATH: runtimeDir } });
-    let exited = false; child.once('error', () => { exited = true; }); child.once('exit', () => { exited = true; if (state.phase === 'ready') update({ phase: 'error', detail: 'The local engine stopped. Retry to restart it.' }); });
+    const owned = child;
+    let exited = false;
+    const onExit = () => {
+      exited = true;
+      if (child !== owned) return;
+      child = null; token = null; base = null;
+      if (state.phase === 'ready') update({ phase: 'error', detail: 'The local engine stopped. Retry to restart it.' });
+    };
+    owned.once('error', onExit);
+    owned.once('exit', onExit);
     const deadline = Date.now() + (options.startTimeoutMs || 240000);
     while (Date.now() < deadline && !signal.aborted && !exited) {
-      try { const r = await fetchImpl(base + '/health', { headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]) }); if (r.ok) { update({ phase: 'ready', detail: 'OpenZero is running locally on your CPU.' }); return; } } catch {}
+      try { const r = await fetchImpl(base + '/health', { headers: { Authorization: `Bearer ${token}` }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(3000)]) }); if (r.ok && child === owned && !signal.aborted && !exited) { update({ phase: 'ready', detail: spec.name + ' is running locally on your CPU.' }); return; } } catch {}
       await sleep(300);
     }
     child?.kill(); child = null; token = null; base = null;
@@ -157,8 +175,23 @@ function createManagedLocalRuntime(options) {
     if (state.phase === 'ready' && child) return { ...state };
     if (pending) return awaitSetupForCaller(pending, signal);
     controller = new AbortController(); const combined = signal ? AbortSignal.any([signal, controller.signal, AbortSignal.timeout(2 * 60 * 60 * 1000)]) : AbortSignal.any([controller.signal, AbortSignal.timeout(2 * 60 * 60 * 1000)]);
-    pending = (async () => { try { if ((options.totalRamBytes || os.totalmem()) < spec.minimumRamBytes) throw new Error('This model needs at least 8 GB RAM. Choose your own API in the Vault on this computer.'); const executable = await verifyRuntime(); await fetchModel(combined); await start(combined, executable); return { ...state }; } catch (e) { update({ phase: combined.aborted ? 'cancelled' : 'error', detail: combined.aborted ? 'Setup cancelled. Retry to resume.' : String(e.message).slice(0, 300) }); throw new Error(state.detail); } finally { pending = null; } })();
-    return pending;
+    pending = (async () => {
+      try {
+        if (totalRam < spec.minimumRamBytes) throw new Error(external
+          ? 'Fit 3 requires at least 16 GB RAM in ZERO ONE. Try the lightweight Gemma model instead.'
+          : 'This model needs at least 8 GB RAM. Choose your own API in the Vault on this computer.');
+        const executable = await verifyRuntime();
+        await fetchModel(combined);
+        await start(combined, executable);
+        return { ...state };
+      } catch (e) {
+        const detail = combined.aborted ? 'Setup cancelled. Retry when ready.' :
+          (external && (e?.path || e?.code) ? 'Could not load the local Fit 3 model. Check the selected file and available memory.' : String(e.message).slice(0, 300));
+        update({ phase: combined.aborted ? 'cancelled' : 'error', detail });
+        throw new Error(detail);
+      }
+    })();
+    try { return await pending; } finally { pending = null; controller = null; }
   }
   async function complete({ messages, maxTokens = 1024, temperature = 0.6, signal, stage } = {}) {
     if (!Array.isArray(messages) || !messages.length || messages.length > 64 || messages.some(m => !['system', 'user', 'assistant'].includes(m.role) || typeof m.content !== 'string')) throw new Error('Local AI request is invalid.');
@@ -175,7 +208,7 @@ function createManagedLocalRuntime(options) {
       const samplingTemperature = Number.isFinite(Number(temperature)) ? Math.max(0, Math.min(1.5, Number(temperature))) : 0.6;
       const actionRequest = stage === 'project-agent';
       const format = actionRequest ? { response_format: { type: 'json_schema', schema: require('./agent-action-schema.cjs').AGENT_ACTION_SCHEMA } } : {};
-      const r = await fetchImpl(base + '/v1/chat/completions', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ model: spec.name, messages, max_tokens: outputLimit, temperature: samplingTemperature, stream: true, stream_options: { include_usage: true }, ...format }) });
+      const r = await fetchImpl(base + '/v1/chat/completions', { method: 'POST', redirect: 'error', signal: combined, headers, body: JSON.stringify({ model: spec.alias || spec.name, messages, max_tokens: outputLimit, temperature: samplingTemperature, stream: true, stream_options: { include_usage: true }, ...format }) });
       if (!r.ok) throw new Error('Local AI could not answer. Shorten the request and retry.');
       if (actionRequest) { const text = await readFirstAction(r, { signal: combined, abortGeneration: () => generation?.abort() }); return { text, model: spec.name, streamedAction: true }; }
       const result = await readFirstAction(r, { signal: combined, abortGeneration: () => generation?.abort(), actionRequest: false });
@@ -183,8 +216,14 @@ function createManagedLocalRuntime(options) {
     } finally { generation = null; generationActive = false; }
   }
   function cancelSetup() { controller?.abort(); generation?.abort(); }
-  function stop() { cancelSetup(); const owned = child; child = null; token = null; base = null; if (owned && !owned.killed) owned.kill(); update({ phase: 'idle', detail: 'Local AI stopped. Your verified model stays installed.' }); }
-  async function resetModel() { stop(); if (pending) await pending.catch(() => {}); for (const file of [modelPath, partial]) await fs.unlink(file).catch(e => { if (e.code !== 'ENOENT') throw e; }); update({ phase: 'idle', downloadedBytes: 0, detail: 'Local model removed. Retry to download a verified copy.' }); return { ...state }; }
-  return { status: () => ({ ...state }), ensureReady, complete, cancelSetup, stop, resetModel, modelPath };
+  function stop() { cancelSetup(); const owned = child; child = null; token = null; base = null; if (owned && !owned.killed) owned.kill(); update({ phase: 'idle', detail: external ? 'Fit 3 is stopped. Your file is unchanged.' : 'Local AI stopped. Your verified model stays installed.' }); }
+  async function resetModel() {
+    stop();
+    if (pending) await pending.catch(() => {});
+    if (!external) for (const file of [modelPath, partial]) await fs.unlink(file).catch(e => { if (e.code !== 'ENOENT') throw e; });
+    update({ phase: 'idle', downloadedBytes: 0, detail: external ? 'Fit 3 is stopped. Your file is unchanged.' : 'Local model removed. Retry to download a verified copy.' });
+    return { ...state };
+  }
+  return { status: () => ({ ...state }), busy: () => Boolean(pending || generationActive), ensureReady, complete, cancelSetup, stop, resetModel, modelPath };
 }
 module.exports = { createManagedLocalRuntime, hashFile, allowedDownload, manifest, readFirstAction };

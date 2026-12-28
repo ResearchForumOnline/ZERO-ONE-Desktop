@@ -4,13 +4,19 @@ ZERO ONE's managed local route owns its inference process and user-data model di
 
 ## Immutable sources
 
-- Inference engine: official `ggml-org/llama.cpp` release **b11321**, build commit reported by Windows runtime `b0aca3c65`.
+- Inference engine: official `ggml-org/llama.cpp` release **b12969**.
 - Platforms: Windows x64 CPU, macOS ARM64, Linux x64 CPU. The Windows archive contains dynamically selected generic x64, SSE4.2, Sandy Bridge and newer CPU variants; AVX2 is not required by the generic/Sandy Bridge route.
 - Model: `shafire/OpenZero-Gemma4-E2B-Agentic-GGUF`, revision `5e7205c17e2ed3085a45416da01add508be357e7`, `OpenZero-Gemma4-E2B-Agentic-Q4_K_M.gguf`.
 - Download: **3,416,119,872 bytes**, SHA-256 `9a7e717d13208526782c5fa5074bbcd7f445c6ac720e88d0e0e3ae6d87ebdeef`.
 - Runtime archives, full SHA-256 digests, sizes, model attribution card digest and RAM floor are committed in `electron/managed-local-runtime-manifest.json`.
 
 The model is an independent Gemma fine-tune. Google Gemma terms and the model's OpenZero Community Source disclosures apply. The app's Apache license and llama.cpp's MIT license do not relicense model weights. Users must review the linked terms before downloading. The pinned model card and a terms notice are retained beside the engine; the MIT llama.cpp and LLVM OpenMP notices are retained where applicable.
+
+## Optional SpectraMind Q ZChip Fit 3
+
+In OpenZero, choose Fit 3, review the [model card](https://huggingface.co/shafire/SpectraMind-Q-ZChip-GGUF/blob/2f5f32af3dc60094c353c0866d1c215429d9804d/README.md) and select `SpectraMind-Q-ZChip-Fit3-UD-IQ3_S.gguf` or its `.recovered.gguf` copy. ZERO ONE accepts only the exact pinned file, 30,130,932,032 bytes with SHA-256 `75bba0741abaccc7b28513815943cce13413792bbaf8ab43ef89161b577075bb`. The built-in CPU engine uses the alias `spectramind-q`. Setup requires at least 16 GB RAM. Aim for 32 GB or more and fast local storage. A slow disk or limited memory can substantially delay startup.
+
+The file is checked in place before each engine launch. Cancelling or resetting the model leaves the original untouched. ZERO ONE remembers the accepted revision, keeps the path in the main process for the session and requires a new selection on the next launch. It does not discover other files or download any Fit 3 weights.
 
 ## Build and distribution
 

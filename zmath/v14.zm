@@ -1,0 +1,6 @@
+# Emit the primary words in payload order for ZERO ONE.
+fn main():
+    for p in range(32):
+        let word = v14(p)
+        assert(valid14(word) and recover14(word) == p)
+        print(word)

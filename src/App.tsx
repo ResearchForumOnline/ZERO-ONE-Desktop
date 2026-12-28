@@ -3,6 +3,7 @@ import { SERVICES, ServiceDefinition, ServiceId, retainMountedServiceTab, servic
 import ZeroThinkWorkspace from "./ZeroThinkWorkspace";
 import NotesWorkspace from "./NotesWorkspace";
 import ManagedLocalSetup, { useManagedLocalStatus } from "./ManagedLocalSetup";
+import V14Panel from "./V14Panel";
 
 type View = "home" | "notes" | "zerothink" | "shield" | "agents" | "pilot" | "settings" | `service:${ServiceId}`;
 type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -387,7 +388,11 @@ function ServiceWorkspace({ service, settings, probe, active, autoSetupRequested
   const serverMode = settings.openZeroAssistantMode === "server";
   return <section className={`workspace-view workspace-tab-panel ${active ? "active" : "inactive"}`} data-service-tab={service.id} aria-hidden={!active} inert={!active}>
     <div className="workspace-toolbar"><div className="workspace-identity"><span>Ø</span><div><p>{serverMode ? "YOUR SERVER" : "NATIVE CPU AI"}</p><h2>OpenZero</h2></div></div>{serverMode && <><div className="workspace-address"><span>{url}</span></div><div className="workspace-actions"><StatusDot state={probe?.state}/><button onClick={() => setReload(reload + 1)}>Reload</button><button onClick={() => window.zeroOne.openExternal(url)}>Open in browser</button></div></>}</div>
-    {serverMode ? <div className="workspace-surface"><webview key={`${url}-${reload}`} className="product-webview" src={url} partition="persist:zero-one-openzero" /></div> : <div className="view-scroll"><ManagedLocalSetup autoStart={active && autoSetupRequested} onReady={onReady} /><article className="glass-card native-workspace-card"><p>YOUR LOCAL WORKSPACE</p><h3>Ask. Research. Build.</h3><p>The built-in engine powers the native Assistant, ZeroThink research, project Agent and approved Browser Pilot tasks. Local model generation can take minutes on older CPUs; API profiles and your own server remain optional alternatives.</p><div className="setup-actions"><button className="primary-action" onClick={() => onZeroThink("chat")}>Chat with Zero</button><button className="secondary-action" onClick={() => onZeroThink("research")}>Research and saved projects</button><button className="secondary-action" onClick={() => onZeroThink("agent")}>Build or edit a project</button><button className="secondary-action" onClick={onPilot}>Open Browser Pilot</button></div></article></div>}
+    {serverMode ? <div className="workspace-surface"><webview key={`${url}-${reload}`} className="product-webview" src={url} partition="persist:zero-one-openzero" /></div> : <div className="view-scroll">
+      <ManagedLocalSetup autoStart={active && autoSetupRequested} onReady={onReady} />
+      <article className="glass-card native-workspace-card"><p>YOUR LOCAL WORKSPACE</p><h3>Ask. Research. Build.</h3><p>The built-in engine powers the native Assistant, ZeroThink research, project Agent and approved Browser Pilot tasks. Local model generation can take minutes on older CPUs. You can also use an API profile or your own server.</p><div className="setup-actions"><button className="primary-action" onClick={() => onZeroThink("chat")}>Chat with Zero</button><button className="secondary-action" onClick={() => onZeroThink("research")}>Research and saved projects</button><button className="secondary-action" onClick={() => onZeroThink("agent")}>Build or edit a project</button><button className="secondary-action" onClick={onPilot}>Open Browser Pilot</button></div></article>
+      <V14Panel />
+    </div>}
   </section>;
 }
 function AgentLattice({ settings, openZeroProbe, onOpenZero }: { settings: ZeroOneSettings; openZeroProbe?: ServiceProbe; onOpenZero: () => void }) {
@@ -683,7 +688,7 @@ function SettingsView({ settings, appVersion, storeManaged, openZeroProbe, onSav
         </section>
         <section className="settings-section glass-card assistant-setup">
           <div className="settings-heading"><div><p>ASSISTANT DRAWER</p><h2>Choose how the quick chat answers</h2></div><span>Local model recommended</span></div>
-          <p className="setup-lead">The built-in OpenZero CPU engine uses the published Gemma4 E2B model. One setup handles its verified download and local configuration. The selected API Vault chat profile takes priority for Assistant, ZeroThink and Browser Pilot; your own server remains an explicit alternative.</p>
+          <p className="setup-lead">Download Gemma4 E2B or choose an existing SpectraMind Q ZChip Fit 3 file for the built-in CPU engine. A selected API Vault chat profile takes priority for Assistant, ZeroThink and Browser Pilot.</p>
           <div className="product-role-map" aria-label="How the connected OpenZero tools differ">
             <article><strong>Assistant drawer</strong><span>Quick questions and private local chat inside ZERO ONE.</span></article>
             <article><strong>OpenZero panel</strong><span>Native CPU setup and links to Chat, Research and the project Agent. Your own server panel is available in Server mode.</span></article>
@@ -840,7 +845,7 @@ function Welcome({ onFinish, onSetup }: { storeManaged: boolean; onFinish: () =>
   return <div className="welcome-backdrop"><section className="welcome-card" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
     <span className="welcome-mark">Ø</span><p>WELCOME TO ZERO ONE</p><h1 id="welcome-title">Your AI. On your computer.</h1>
     <div className="welcome-points">
-      <article><strong>1. Assistant setup</strong><span>Set up the built-in CPU AI: ZERO ONE downloads the published OpenZero Gemma4 E2B model and configures it for you. No API key, GPU or separate runtime installation is needed.</span></article>
+      <article><strong>1. Assistant setup</strong><span>Choose a verified OpenZero Gemma4 E2B download or reuse a local SpectraMind Q ZChip Fit 3 file. No API key, GPU or separate runtime installation is needed.</span></article>
       <article><strong>One-time download · about 3.4 GB</strong><span>Allow at least 8 GB RAM and sufficient free disk space. Review the model terms before the download begins. Your questions stay on this computer in local mode; retrieving weights contacts the publisher on Hugging Face.</span></article>
       <article><strong>2. Write privately with ZNotes</strong><span>ZNotes encrypts your notes on this device. No hosted notes account or automatic cloud sync is required.</span></article>
       <article><strong>Work with ZeroThink</strong><span>Keep conversations and evidence, reopen saved research projects, or let the native Agent inspect and edit a project with reviewable file and command actions.</span></article>

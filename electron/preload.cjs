@@ -67,7 +67,7 @@ contextBridge.exposeInMainWorld("zeroOne", {
     return () => ipcRenderer.removeListener("zerothink:progress", listener);
   },
   getManagedLocalStatus: () => ipcRenderer.invoke("openzero:managed-status"),
-  setupManagedLocal: (input) => ipcRenderer.invoke("openzero:managed-setup", input),
+  setupManagedLocal: (input) => ipcRenderer.invoke("openzero:managed-setup", { acceptTerms: input?.acceptTerms === true, fit3: input?.fit3 === true }),
   cancelManagedLocalSetup: () => ipcRenderer.invoke("openzero:managed-cancel"),
   stopManagedLocal: () => ipcRenderer.invoke("openzero:managed-stop"),
   onAssistantProgress: (callback) => { const listener = (_event, value) => callback(value); ipcRenderer.on("openzero:chat-progress", listener); return () => ipcRenderer.removeListener("openzero:chat-progress", listener); },

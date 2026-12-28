@@ -1,6 +1,6 @@
 # ZERO ONE Store submission pack
 
-Working-tree product version: `8.5.1`. The currently published Microsoft Store version was verified as `8.5.0.0` on 30 November 2026. Local package `release/store/ZERO-ONE-8.5.1-win-x64.appx` is an unsubmitted candidate; it has not been certified or installed for acceptance.
+Working-tree product version: `8.6.0`. See the [candidate notes](RELEASE_NOTES_8.6.0.md) and [acceptance checklist](../docs/STORE_READINESS.md).
 
 The 8.5 source update adds automatic free OpenRouter routing and optional OpenRouter, Meta Model API, DeepSeek and Mistral profiles. The matching 8.5.0.0 AppX was accepted as Submission 8 on 23 October 2026 and was confirmed available in Microsoft Store on 30 November 2026. Installed-version acceptance remains unverified. See the [Store receipt](../docs/qa/STORE_SUBMISSION_8.5.0.json), [8.5 source notes](RELEASE_NOTES_8.5.0.md) and [provider setup/cost controls](../docs/API-PROVIDERS.md). The 8.5.1 package entered certification on 1 December 2026. Release history below is preserved evidence for earlier versions.
 

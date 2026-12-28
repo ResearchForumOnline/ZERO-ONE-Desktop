@@ -1,5 +1,9 @@
 # ZERO ONE Store readiness
 
+## ZERO ONE 8.6.0 release gate
+
+Windows x64 candidate 8.6.0.0 requires package validation and installed-device acceptance. Check Gemma setup and offline restart, cancel and retry the Fit 3 file picker and verification, and confirm that releasing the engine leaves the shared model untouched. Verify that the V14 inspector works before model setup. Keep Store and direct installer acceptance separate.
+
 ## ZERO ONE 8.5.1 release gate
 
 **In Microsoft certification.** Package `release/store/ZERO-ONE-8.5.1-win-x64.appx` entered certification on 1 December 2026 as version 8.5.1.0, submission 9. Clean-device acceptance and Microsoft certification results are pending.

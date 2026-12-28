@@ -30,7 +30,11 @@ Use the authenticated [latest ZERO ONE release](https://github.com/ResearchForum
 | Linux x64 | `ZERO-ONE-*-linux-x86_64.AppImage` | Make executable and open |
 | Debian/Ubuntu x64 | `ZERO-ONE-*-linux-amd64.deb` | Open with the software installer or use `sudo apt install ./ZERO-ONE-*-linux-amd64.deb` |
 
-Current source version is **8.5.1**. [ZeroThink workspace changes](store/RELEASE_NOTES_8.5.1.md) cover narrow-window history and keyboard input. The Store package entered certification on 1 December 2026.
+Current source version is **8.6.0**. [Release notes](store/RELEASE_NOTES_8.6.0.md) describe optional SpectraMind Q ZChip Fit 3 reuse and the offline ZMath V14 inspector.
+
+Open **OpenZero** and select **SpectraMind Q · Fit 3** to use an existing TalkToAi Code GGUF. Review its terms and choose the file for this session. ZERO ONE verifies the full file before starting the built-in CPU engine. See [model requirements](docs/MANAGED_LOCAL_RUNTIME.md).
+
+In the same workspace, **Inspect a V14 word** lets you encode a 5-bit payload, paste a binary word, flip bits and compare both signed interpretations. It works without a running model. The integer word table is generated with [ZMath](zmath/v14.zm) from Shafaet Brady Hussain’s [Quantum Seal V](https://doi.org/10.5281/zenodo.25464668), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). To verify all 16,384 words against ZMath Code 0.1.9, put `zmath` on PATH and run `node scripts/check-v14.mjs` with Node 24.
 
 Version 8.5.0 added automatic free API routing and OpenRouter, Meta, DeepSeek and Mistral profiles. [8.5 source changes](store/RELEASE_NOTES_8.5.0.md) and [provider setup](docs/API-PROVIDERS.md) describe the update. Submission 8's 8.5.0.0 package was confirmed available in Microsoft Store on 30 November 2026; installed acceptance remains unverified. See the [8.5 Store receipt](docs/qa/STORE_SUBMISSION_8.5.0.json). Public GitHub download links still target [8.4.0 installers](https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.4.0). Direct installers remain unsigned; updater verification requires matching GitHub digest and SHA256SUMS.
 

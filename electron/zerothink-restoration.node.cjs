@@ -179,6 +179,39 @@ test("managed completion refuses a silent model download before CPU setup accept
   main.evaluate("localRuntime = () => { throw new Error('Unexpected CPU startup'); }; globalThis.__managed = managedCompletion();");
   await assert.rejects(main.evaluate("__managed.complete({messages:[{role:'user',content:'hello'}]})"),/complete CPU setup/);
 });
+test("Fit 3 uses only a trusted file picker, keeps the path in memory and handles cancellation", async () => {
+  const spec = require('./managed-local-runtime-manifest.json').fit3;
+  const privatePath = path.join(os.tmpdir(), "private-synthetic", spec.file);
+  let picks = 0;
+  const main = loadMain({ dialog: { showOpenDialog: async (_parent, options) => {
+    picks++;
+    assert.ok(options.properties.includes("dontAddToRecent"));
+    return picks === 1 ? { canceled: true } : { canceled: false, filePaths: [privatePath] };
+  } } });
+  main.evaluate(`makeLocalRuntime = (model, file) => {
+    globalThis.__file = file;
+    return { ensureReady: async () => ({ phase: "ready", modelId: model.id, model: model.name }) };
+  }; saveSettingsInternal = async input => __writes.push(input);`);
+  await assert.rejects(main.call("openzero:managed-setup", { fit3: true }), /terms/);
+  assert.equal(picks, 0);
+  const input = { acceptTerms: true, fit3: true, selectedFile: "untrusted.gguf" };
+  assert.equal(await main.call("openzero:managed-setup", input), null);
+  assert.equal(main.writes.length, 0);
+  const ready = await main.call("openzero:managed-setup", input);
+  assert.equal(main.evaluate("__file"), privatePath);
+  assert.equal(ready.fit3, true);
+  assert.equal(ready.termsAccepted, true);
+  assert.equal(main.writes[0].localModelTermsAcceptedRevision, spec.revision);
+  assert.equal(JSON.stringify([ready, main.writes, main.events]).includes("private-synthetic"), false);
+});
+test("a prior Fit 3 approval never silently opens a file in the next session", async () => {
+  const main = loadMain();
+  main.evaluate("runtimeSettings.localModelTermsAcceptedRevision = managedRuntimeManifest.fit3.revision;");
+  const status = await main.call("openzero:managed-status");
+  assert.equal(status.fit3, true);
+  assert.equal(status.termsAccepted, true);
+  await assert.rejects(main.evaluate("managedCompletion().complete({messages:[]})"), /Choose your Fit 3 file/);
+});
 test("Assistant announces preparation and its actual selected model request", async () => {
   const main=loadMain({active:activeProfile(),fetcher:async()=>new Response(JSON.stringify(modelResponse('gemini')),{status:200})});
   await main.call('openzero:chat',{messages:[{role:'user',content:'Synthetic query'}]});

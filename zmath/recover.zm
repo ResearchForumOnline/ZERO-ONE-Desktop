@@ -1,0 +1,4 @@
+# Check the desktop decoder against native ZMath for every 14-bit word.
+fn main():
+    for raw in range(16384):
+        print(recover14(raw))

@@ -12,13 +12,93 @@ async function fixture(overrides = {}) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'zero-local-test-')); const runtimeDir = path.join(root, 'runtime'); const dataDir = path.join(root, 'models'); await fs.mkdir(runtimeDir); await fs.mkdir(dataDir);
   const bin = Buffer.from('test runtime'); await fs.writeFile(path.join(runtimeDir, 'llama-server.exe'), bin);
   await fs.writeFile(path.join(runtimeDir, 'provenance.json'), JSON.stringify({ runtimeVersion: manifest.runtimeVersion, platform: 'win32-x64', archiveSha256: manifest.platforms['win32-x64'].sha256, files: [{ file: 'llama-server.exe', sha256: digest(bin) }] }));
-  const modelBytes = Buffer.from('GGUF verified test model'); const model = { ...manifest.model, bytes: modelBytes.length, sha256: digest(modelBytes) }; let killed = 0, spawned = [], requests = [];
+  const modelBytes = Buffer.from('GGUF verified test model');
+  const model = { ...(overrides.fit3 ? manifest.fit3 : manifest.model), bytes: modelBytes.length, sha256: digest(modelBytes) };
+  if (overrides.fit3) {
+    overrides.selectedFile = path.join(root, model.file + (overrides.recovered ? '.recovered.gguf' : ''));
+    await fs.writeFile(overrides.selectedFile, modelBytes);
+  }
+  let killed = 0, spawned = [], requests = [];
   const spawnImpl = (exe, args, opts) => { spawned.push({ exe, args, opts }); const child = new EventEmitter(); child.kill = () => { killed++; child.killed = true; child.emit('exit'); }; return child; };
   const fetchImpl = async (url, opts) => { requests.push({ url, opts }); if (url.endsWith('/health')) return new Response('{}'); if (url.endsWith('/tokenize')) return new Response('{"tokens":[1,2,3]}'); if (url.endsWith('/v1/chat/completions')) { const content = JSON.parse(opts.body).response_format ? '{"tool":"finish","arguments":{"answer":"done"}}' : 'A real mock answer'; return new Response('data: ' + JSON.stringify({ choices: [{ delta: { content } }] }) + '\n\ndata: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 2, completion_tokens: 3, total_tokens: 5 } }) + '\n\ndata: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } }); } return new Response(modelBytes, { headers: { 'content-length': String(modelBytes.length) } }); };
   const manager = createManagedLocalRuntime({ dataDir, runtimeDir, platform: 'win32', arch: 'x64', model, totalRamBytes: 32 * 1024 ** 3, statfsImpl: async () => ({ bavail: 1e10, bsize: 4096 }), portImpl: async () => 54321, spawnImpl, fetchImpl, ...overrides });
   return { manager, root, dataDir, runtimeDir, modelBytes, spawned, requests, get killed() { return killed; }, cleanup: async () => { manager.stop(); await fs.rm(root, { recursive: true, force: true }); } };
 }
 test('model and runtime pins are full immutable digests and sizes', () => { assert.match(manifest.model.revision, /^[a-f0-9]{40}$/); assert.match(manifest.model.sha256, /^[a-f0-9]{64}$/); assert.equal(manifest.model.bytes, 3416119872); for (const p of Object.values(manifest.platforms)) assert.match(p.sha256, /^[a-f0-9]{64}$/); });
+test('Fit 3 original and recovered copies are checked in place, offline and never removed', async () => {
+  assert.equal(manifest.fit3.sha256, '75bba0741abaccc7b28513815943cce13413792bbaf8ab43ef89161b577075bb');
+  assert.equal(manifest.fit3.bytes, 30130932032);
+  assert.equal(manifest.runtimeVersion, 'b12969');
+  for (const recovered of [false, true]) {
+    const f = await fixture({ fit3: true, recovered });
+    try {
+      const value = await f.manager.complete({ messages: [{ role: 'user', content: 'Hello' }] });
+      assert.equal(value.text, 'A real mock answer');
+      const { args } = f.spawned[0];
+      assert.ok(args.includes(f.manager.modelPath));
+      assert.ok(args.includes('--offline'));
+      assert.equal(args[args.indexOf('--alias') + 1], 'spectramind-q');
+      assert.ok(f.requests.every(r => r.url.startsWith('http://127.0.0.1:54321/')));
+      assert.equal(JSON.parse(f.requests.find(r => r.url.endsWith('/v1/chat/completions')).opts.body).model, 'spectramind-q');
+      await f.manager.resetModel();
+      assert.deepEqual(await fs.readdir(f.dataDir), []);
+      assert.deepEqual(await fs.readFile(f.manager.modelPath), f.modelBytes);
+    } finally { await f.cleanup(); }
+  }
+});
+test('Fit 3 rejects incomplete and same-size damaged files without download or mutation', async () => {
+  const f = await fixture({ fit3: true });
+  try {
+    for (const data of [f.modelBytes.subarray(0, 10), Buffer.alloc(f.modelBytes.length)]) {
+      await fs.writeFile(f.manager.modelPath, data);
+      await assert.rejects(f.manager.ensureReady(), /size mismatch|verification failed/i);
+      assert.deepEqual(await fs.readFile(f.manager.modelPath), data);
+      assert.equal(f.spawned.length + f.requests.length, 0);
+    }
+  } finally { await f.cleanup(); }
+});
+test('Fit 3 blocks setup below its memory floor and rejects unselected paths', async () => {
+  const { fit3Filename } = require('./fit3.cjs');
+  assert.equal(fit3Filename(manifest.fit3.file), false);
+  assert.equal(fit3Filename('//host/share/' + manifest.fit3.file), false);
+  assert.equal(fit3Filename(path.resolve('other.gguf')), false);
+  const f = await fixture({ fit3: true, totalRamBytes: 12 * 1024 ** 3 });
+  try {
+    await assert.rejects(f.manager.ensureReady(), /16 GB RAM/);
+    assert.equal(f.spawned.length + f.requests.length, 0);
+  } finally { await f.cleanup(); }
+});
+test('Fit 3 can cancel during verification and retry without a stale engine', async () => {
+  let cancel = true;
+  const f = await fixture({ fit3: true, onStatus: state => {
+    if (cancel && state.phase === 'verifying' && state.downloadedBytes) f.manager.cancelSetup();
+  } });
+  try {
+    await assert.rejects(f.manager.ensureReady(), /cancel/i);
+    assert.equal(f.spawned.length + f.requests.length, 0);
+    assert.deepEqual(await fs.readFile(f.manager.modelPath), f.modelBytes);
+    cancel = false;
+    assert.equal((await f.manager.ensureReady()).phase, 'ready');
+  } finally { await f.cleanup(); }
+});
+test('an earlier engine exiting late never clears the replacement engine', async () => {
+  const children = [];
+  const f = await fixture({fit3: true, spawnImpl: () => {
+    const child = new EventEmitter();
+    child.kill = () => { child.killed = true; };
+    children.push(child);
+    return child;
+  }});
+  try {
+    await f.manager.ensureReady();
+    f.manager.stop();
+    await f.manager.ensureReady();
+    children[0].emit('exit');
+    assert.equal(f.manager.status().phase, 'ready');
+    children[1].emit('exit');
+    assert.equal(f.manager.status().phase, 'error');
+  } finally { await f.cleanup(); }
+});
 test('download allowlist refuses remote HTTP, credentials and attacker suffixes', () => { assert.match(allowedDownload('https://cas-bridge.xethub.hf.co/file'), /^https:/); for (const u of ['http://huggingface.co/a', 'https://huggingface.co.evil.test/a', 'https://u:p@huggingface.co/a', 'https://127.0.0.1/a']) assert.throws(() => allowedDownload(u)); });
 test('verified download then authenticated hidden CPU child and completion', async () => { const f = await fixture(); try { const result = await f.manager.complete({ messages: [{ role: 'user', content: 'Hi' }] }); assert.equal(result.text, 'A real mock answer'); assert.equal(f.manager.status().phase, 'ready'); assert.equal(f.manager.status().contextSize, 8192); const s = f.spawned[0]; assert.equal(s.opts.shell, false); assert.equal(s.opts.windowsHide, true); assert.equal(s.args[s.args.indexOf('-ngl') + 1], '0'); assert.equal(s.args[s.args.indexOf('--host') + 1], '127.0.0.1'); assert.equal(s.args.includes(s.opts.env.LLAMA_API_KEY), false); assert.ok(f.requests.filter(r => r.url.startsWith('http:')).every(r => r.opts.headers.Authorization.startsWith('Bearer '))); assert.deepEqual(await fs.readFile(f.manager.modelPath), f.modelBytes); f.manager.stop(); assert.equal(f.killed, 1); } finally { await f.cleanup(); } });
 test('preexisting model avoids network download and concurrent setup spawns once', async () => { const f = await fixture(); try { await fs.writeFile(f.manager.modelPath, f.modelBytes); await Promise.all([f.manager.ensureReady(), f.manager.ensureReady()]); assert.equal(f.requests.some(r => r.url.startsWith('https:')), false); assert.equal(f.spawned.length, 1); } finally { await f.cleanup(); } });

@@ -119,7 +119,7 @@ interface BrowserPilotState {
 interface Window {
   zeroOne: {
     getManagedLocalStatus(): Promise<ManagedLocalStatus>;
-    setupManagedLocal(input?: { acceptTerms: boolean }): Promise<ManagedLocalStatus>;
+    setupManagedLocal(input?: { acceptTerms: boolean; fit3?: boolean }): Promise<ManagedLocalStatus | null>;
     cancelManagedLocalSetup(): Promise<{ cancelled: boolean }>;
     stopManagedLocal(): Promise<ManagedLocalStatus>;
     onManagedLocalStatus(callback: (status: ManagedLocalStatus) => void): () => void;
