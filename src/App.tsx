@@ -3,7 +3,7 @@ import { SERVICES, ServiceDefinition, ServiceId, retainMountedServiceTab, servic
 import ZeroThinkWorkspace from "./ZeroThinkWorkspace";
 import NotesWorkspace from "./NotesWorkspace";
 import ManagedLocalSetup, { useManagedLocalStatus } from "./ManagedLocalSetup";
-import V14Panel from "./V14Panel";
+import V14Tool from "./V14Tool";
 
 type View = "home" | "notes" | "zerothink" | "shield" | "agents" | "pilot" | "settings" | `service:${ServiceId}`;
 type ChatMessage = { role: "user" | "assistant"; content: string };
@@ -391,7 +391,7 @@ function ServiceWorkspace({ service, settings, probe, active, autoSetupRequested
     {serverMode ? <div className="workspace-surface"><webview key={`${url}-${reload}`} className="product-webview" src={url} partition="persist:zero-one-openzero" /></div> : <div className="view-scroll">
       <ManagedLocalSetup autoStart={active && autoSetupRequested} onReady={onReady} />
       <article className="glass-card native-workspace-card"><p>YOUR LOCAL WORKSPACE</p><h3>Ask. Research. Build.</h3><p>The built-in engine powers the native Assistant, ZeroThink research, project Agent and approved Browser Pilot tasks. Local model generation can take minutes on older CPUs. You can also use an API profile or your own server.</p><div className="setup-actions"><button className="primary-action" onClick={() => onZeroThink("chat")}>Chat with Zero</button><button className="secondary-action" onClick={() => onZeroThink("research")}>Research and saved projects</button><button className="secondary-action" onClick={() => onZeroThink("agent")}>Build or edit a project</button><button className="secondary-action" onClick={onPilot}>Open Browser Pilot</button></div></article>
-      <V14Panel />
+      <V14Tool />
     </div>}
   </section>;
 }

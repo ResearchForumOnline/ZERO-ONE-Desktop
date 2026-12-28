@@ -1,8 +1,12 @@
 # ZERO ONE Store readiness
 
+## ZERO ONE 8.7.0 release gate
+
+Validate the Windows x64 candidate 8.7.0.0 on an installed device. With networking disabled, open the V14 inspector before any model setup. Confirm that the signed example shows −23 and that changing and resetting it works with a keyboard. Choose a weight word and compare the displayed signed interpretations. Repeat the existing runtime and installer checks below.
+
 ## ZERO ONE 8.6.0 release gate
 
-Windows x64 candidate 8.6.0.0 requires package validation and installed-device acceptance. Check Gemma setup and offline restart, cancel and retry the Fit 3 file picker and verification, and confirm that releasing the engine leaves the shared model untouched. Verify that the V14 inspector works before model setup. Keep Store and direct installer acceptance separate.
+Partner Center listed Windows x64 version 8.6.0.0 as live on 28 December 2026. For regression checks, test Gemma setup and offline restart, cancel and retry the Fit 3 file picker and verification, and confirm that releasing the engine leaves the shared model untouched. Verify that the V14 inspector works before model setup. Keep Store and direct installer acceptance separate.
 
 ## ZERO ONE 8.5.1 release gate
 

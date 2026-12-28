@@ -1,0 +1,47 @@
+# ZERO ONE · signed V14 interchange. Use only exact words for arithmetic.
+# Mapping adapted from Shafaet Brady Hussain, Quantum Seal V (2026).
+# doi:10.5281/zenodo.25464668, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+fn primary(payload: i64) -> i64:
+    if payload < 0 or payload > 31:
+        return -1
+    return v14(payload)
+
+# Inspection may suggest a candidate under the two-flip assumption.
+fn candidate(raw: i64) -> i64:
+    if raw < 0 or raw > 16383:
+        return -1
+    return recover14(raw)
+
+fn difference(raw: i64, payload: i64) -> i64:
+    assert(raw >= 0 and raw <= 16383)
+    assert(payload >= 0 and payload <= 31)
+    return raw ^ v14(payload)
+
+fn flips(mask: i64) -> i64:
+    assert(mask >= 0 and mask <= 16383)
+    return popcount(mask)
+
+fn activation(value: i64) -> i64:
+    assert(value >= -16 and value <= 15)
+    return pack5(value)
+
+fn weight(value: i64) -> i64:
+    assert(value >= -16 and value <= 15)
+    return v14(value + 16)
+
+fn twos5(word: i64) -> i64:
+    assert(word >= 0 and word <= 16383 and valid14(word))
+    return signed5(word)
+
+fn offset16(word: i64) -> i64:
+    assert(word >= 0 and word <= 16383 and valid14(word))
+    return unv14(word) - 16
+
+fn mixed_product(x: i64, w: i64) -> i64:
+    return twos5(x) * offset16(w)
+
+fn mixed_dot(x0: i64, x1: i64, w0: i64, w1: i64) -> i64:
+    return mixed_product(x0, w0) + mixed_product(x1, w1)
+
+fn main() -> i64:
+    return mixed_dot(activation(3), activation(-4), weight(-5), weight(2))

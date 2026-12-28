@@ -9,3 +9,20 @@
 .v14 summary{font-size:13px;cursor:pointer;color:var(--cyan)}
 .v14 pre,.v14 small{user-select:text;overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:620px){.v14-bits{grid-template-columns:repeat(7,1fr)}}
+.v14-example{margin:20px 0 10px;border-top:1px solid var(--line);padding-top:16px}
+.v14-example h3{font-size:16px;margin:0}
+.v14-pairs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}
+.v14-pair{background:rgba(20,185,176,.035);border:1px solid var(--line);border-radius:12px;padding:12px}
+.v14-operand,.v14-term,.v14-total{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.v14-operand label{display:grid;grid-template-columns:4.25em auto;align-items:center;gap:5px;font-size:12px;color:var(--muted2)}
+.v14-operand+.v14-operand{margin-top:8px}
+.v14-operand select,.v14-operand button{background:transparent;color:inherit;cursor:pointer;border:1px solid var(--line);border-radius:7px;min-height:44px;padding:5px 7px;font:14px ui-monospace,monospace}
+.v14-operand option{background:#102024;color:#fff}
+.v14-operand button{color:var(--cyan);font-size:13px;max-width:100%;overflow-wrap:anywhere}
+.v14-operand button:hover{background:rgba(22,232,213,.1)}
+@media(max-width:350px){.v14-pair{padding-inline:8px}.v14-operand button{padding-inline:4px}}
+.v14-example :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.v14-term{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;font:15px ui-monospace,monospace}
+.v14-total{margin-top:12px;font-size:14px}
+.v14-total strong{font-size:21px;margin-left:8px;color:var(--cyan);font-variant-numeric:tabular-nums}
+.v14 pre{max-height:24rem;overflow:auto;font-size:12px;line-height:1.5;padding:10px;border:1px solid var(--line);border-radius:8px}

@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { bits14, inspect14, words } from "./v14";
+import SignedExample from "./SignedExample";
+import source from "../zmath/inspect.zm?raw";
 import "./v14.css";
 
 export default function V14Panel() {
   const [payload, setPayload] = useState(16);
+  const binaryField = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState(bits14(words[16]));
   const raw = /^[01]{14}$/.test(draft) ? parseInt(draft, 2) : -1;
   const result = inspect14(raw);
@@ -18,7 +21,7 @@ export default function V14Panel() {
       <label>Encode payload<select value={payload} onChange={e => reset(Number(e.target.value))}>
         {words.map((word, i) => <option key={word} value={i}>{i}</option>)}
       </select></label>
-      <label>Binary word<input type="text" spellCheck={false} autoComplete="off" value={draft} aria-invalid={raw < 0}
+      <label>Binary word<input ref={binaryField} type="text" spellCheck={false} autoComplete="off" value={draft} aria-invalid={raw < 0}
         onChange={e => setDraft(e.target.value.replace(/\s/g, ""))} /></label>
       <button type="button" className="secondary-action" onClick={() => reset(payload)}>Reset bits</button>
     </div>
@@ -44,8 +47,16 @@ export default function V14Panel() {
         </>}
     </div>
     <p>Recovery assumes at most two flipped bits. A different valid word can pass this check. Compare with a trusted original before relying on it.</p>
+    <SignedExample inspect={word => {
+      const selected = inspect14(word);
+      if (selected?.flips === 0) {
+        reset(selected.payload);
+        binaryField.current?.focus();
+      }
+    }} />
     <details><summary>Show ZMath code and credits</summary>
-      {raw >= 0 && <pre>fn main():{"\n    "}print(recover14({raw})){"\n    "}print(valid14({raw}))</pre>}
+      <p>The app runs this ZMath program locally as bundled JavaScript. Its example uses the initial values.</p>
+      <pre tabIndex={0} aria-label="ZMath inspector source">{source}</pre>
       <small>Word table adapted to integer payloads from Shafaet Brady Hussain, Quantum Seal V (2026), doi:10.5281/zenodo.25464668. CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/</small>
     </details>
   </section>;
