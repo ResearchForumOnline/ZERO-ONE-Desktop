@@ -1,22 +1,22 @@
 {
   "product": "ZERO ONE",
-  "updated": "2026-12-28T12:53:50Z",
+  "updated": "2026-12-28T18:20:40Z",
   "desktop": {
-    "version": "8.8.0",
-    "windows": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.8.0/ZERO-ONE-8.8.0-win-x64.exe",
-    "sha256_windows": "a0a2fb022d6d394df300c6e44fffcf95dbf461888ad05699db07b12df0d67798",
-    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.8.0",
-    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.8.0/SHA256SUMS.txt"
+    "version": "8.9.0",
+    "windows": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.9.0/ZERO-ONE-8.9.0-win-x64.exe",
+    "sha256_windows": "c34c1db108005e3944a08562938ec921ff28e7b3ca65bfe083430cae5031c006",
+    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/tag/v8.9.0",
+    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Desktop/releases/download/v8.9.0/SHA256SUMS.txt"
   },
   "mobile": {
-    "version": "0.7.0",
-    "versionCode": 12,
+    "version": "0.8.0",
+    "versionCode": 13,
     "pwa": "https://talktoai.org/ZeroOne/app/",
-    "apk": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/ZERO-ONE-0.7.0-android-release.apk",
-    "aab": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/ZERO-ONE-0.7.0-android-release.aab",
-    "sha256_apk": "020a2ee56eeb2bbf9afdd0e34ab87893895a209d2e8ba226362b1a43fd3c9419",
-    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/tag/v0.7.0",
-    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.7.0/SHA256SUMS-mobile-0.7.0.txt"
+    "apk": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.8.0/ZERO-ONE-0.8.0-android-release.apk",
+    "aab": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.8.0/ZERO-ONE-0.8.0-android-release.aab",
+    "sha256_apk": "3fc86b3e2feceb2d73c2acde21e079c5637d89c2a4a1af5f3166426a57a9c600",
+    "release": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/tag/v0.8.0",
+    "checksums": "https://github.com/ResearchForumOnline/ZERO-ONE-Mobile/releases/download/v0.8.0/SHA256SUMS-mobile-0.8.0.txt"
   },
   "links": {
     "install_hub": "https://talktoai.org/ZeroOne/install/",
