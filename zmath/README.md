@@ -18,7 +18,7 @@ The compiler enumerates all 160 transitions and ranks into a small TypeScript ta
 
 ## Reproduce
 
-From the repository root with Node 24 and ZMath Code 0.1.12 on PATH, run
+From the repository root with Node 24 and ZMath Code 0.1.16 on PATH, run
 
     node scripts/check-v14.mjs --host zmath
 
@@ -39,12 +39,16 @@ On a 16 GiB machine the context is 8,192 tokens. A requested 2,048-token reply l
 
 The host owns file verification, the loopback process and conversation text. Only sizes, message lengths and counts enter the ZMath program. The Node fixture uses a local test engine adapter and makes no model download.
 
-Use Node 24. The first check uses ZMath Code 0.1.12 to compare a fresh ES module with the installed decisions. The second requires the 0.1.13 script emitter to verify CommonJS output. Substitute paths to each compiler.
+Use Node 24. The first check uses ZMath Code 0.1.16 to compare a fresh ES module with the installed decisions. The second requires the 0.1.13 script emitter to verify CommonJS output. Substitute paths to each compiler.
 
-    node scripts/check-runtime.mjs zmath-0.1.12 mjs
+    node scripts/check-runtime.mjs zmath-0.1.16 mjs
     node scripts/check-runtime.mjs zmath-0.1.13 cjs
     node --test electron/managed-local-runtime.node.cjs
 
 After a policy edit, choose an unused filename in the repository root, for example `zmath-0.1.13 emit-host zmath/runtime.zm -o runtime.cjs`. Review this output, replace `electron/runtime.cjs` with it and repeat both checks. Keep the generated module in the Electron payload.
 
 When a server restarts an interrupted download with a full response, the ZMath policy identifies it separately from a checked range. The host writes from the start without first truncating the partial. Only the exact pinned size and complete digest permit a model to load.
+
+## Batch inspection
+
+Open **Check a list of V14 words** in the inspector. Paste up to 128 words, review invalid or unresolved entries and select any valid row to inspect the original bits. The list is processed locally and suggestions are never applied automatically. The inspection_status function in inspect.zm classifies each word.

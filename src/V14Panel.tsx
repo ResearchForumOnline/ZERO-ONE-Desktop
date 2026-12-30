@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { bits14, changedBit, flipBit, inspect14, inspectEdit, words } from "./v14";
+import WordBatch from "./WordBatch";
 import SignedExample from "./SignedExample";
 import source from "../zmath/inspect.zm?raw";
 import "./v14.css";
@@ -62,6 +63,11 @@ export default function V14Panel() {
         </>}
     </div>
     <p>Recovery assumes at most two flipped bits. A different valid word can pass this check. Compare with a trusted original before relying on it.</p>
+    <WordBatch inspect={word => {
+      setTracking(false);
+      setDraft(word);
+      binaryField.current?.focus();
+    }} />
     <SignedExample inspect={word => {
       const selected = inspect14(word);
       if (selected?.flips === 0) {

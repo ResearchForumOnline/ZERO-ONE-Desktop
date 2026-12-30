@@ -31,3 +31,13 @@
 .v14-compare summary{min-height:32px;display:list-item;line-height:1.6}
 .v14-compare .v14-term{font-size:13px}
 .v14-compare p:last-child{margin-bottom:0}
+
+.v14 .word-batch{margin-block:16px;max-width:660px}
+.word-batch textarea{display:block;background:transparent;color:inherit;border:1px solid var(--line,currentColor);border-radius:8px;margin-block:6px;padding:10px;box-sizing:border-box;width:100%;font:16px ui-monospace,monospace;resize:vertical}
+.word-batch .word-tools{display:flex;gap:.5rem;flex-wrap:wrap}
+.word-batch button{font:inherit;cursor:pointer;border:1px solid var(--line,currentColor);background:transparent;color:inherit;border-radius:8px;padding:.6rem;min-height:44px}
+.word-batch button:disabled{opacity:.7;cursor:default}
+.word-batch button:focus-visible,.word-batch textarea:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.word-batch ol{max-height:20rem;overflow:auto;padding:6px 6px 6px 2.5rem}
+.word-batch li button{width:100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;text-align:left;gap:6px;margin-bottom:5px}
+.word-batch code{font:14px ui-monospace,monospace;overflow-wrap:anywhere}

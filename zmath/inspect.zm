@@ -82,5 +82,16 @@ fn comparison(x0: i64, x1: i64, w0: i64, w1: i64) -> i64:
         return 1
     return 2
 
+# 0 exact, 1 or 2 possible bit changes, 3 unresolved.
+# A suggested correction never overwrites an inspected word.
+fn inspection_status(raw: i64) -> i64:
+    let value = candidate(raw)
+    if value < 0:
+        return 3
+    let distance = flips(difference(raw, value))
+    if distance > 2:
+        return 3
+    return distance
+
 fn main() -> i64:
     return mixed_dot(activation(3), activation(-4), weight(-5), weight(2))
