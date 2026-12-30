@@ -1,8 +1,10 @@
 # ZERO ONE Store readiness
 
-## ZERO ONE 8.9.0 release gate
+## ZERO ONE 8.9.1 release gate
 
-Check the x64 8.9.0.0 candidate on a clean machine and as an upgrade. Verify the selected local model and user data survive the upgrade. Cancel a local model download, retry and check its size and digest before startup. Verify Local AI requests stay within the selected context and a long prompt returns an actionable message without truncation. Repeat the installation, permission and offline checks below.
+Inspect a batch containing exact, possible, unresolved and invalid V14 words. Check that 128 words fit, 129 are refused and selecting a valid word opens the individual inspector.
+
+Check the x64 8.9.1.0 candidate on a clean machine and as an upgrade. Verify the selected local model and user data survive the upgrade. Cancel a local model download, retry and check its size and digest before startup. Verify Local AI requests stay within the selected context and a long prompt returns an actionable message without truncation. Repeat the installation, permission and offline checks below.
 
 ## ZERO ONE 8.8.0 release gate
 

@@ -30,7 +30,7 @@ Use the authenticated [latest ZERO ONE release](https://github.com/ResearchForum
 | Linux x64 | `ZERO-ONE-*-linux-x86_64.AppImage` | Make executable and open |
 | Debian/Ubuntu x64 | `ZERO-ONE-*-linux-amd64.deb` | Open with the software installer or use `sudo apt install ./ZERO-ONE-*-linux-amd64.deb` |
 
-Current source version is **8.9.0**. [Release notes](store/RELEASE_NOTES_8.9.0.md) cover local engine capacity, interrupted downloads and consistent prompt checks.
+Current source version is **8.9.1**. [Release notes](store/RELEASE_NOTES_8.9.1.md) describe local inspection of up to 128 V14 words at a time.
 
 Open **OpenZero** and select **SpectraMind Q · Fit 3** to use an existing TalkToAi Code GGUF. Review its terms and choose the file for this session. ZERO ONE verifies the full file before starting the built-in CPU engine. See [model requirements](docs/MANAGED_LOCAL_RUNTIME.md).
 
